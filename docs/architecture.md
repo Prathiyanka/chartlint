@@ -16,29 +16,29 @@ ChartLint is structured like a compiler. Several front ends (input adapters) all
 
 ## Extension points
 
-These interfaces are fixed now, so the Stage 2 components can plug in without refactoring. Exact signatures are in the schema proposal.
+These interfaces are fixed now, so the Stage 2 components can plug in without refactoring. Schema details are in [proposal 0001](proposals/0001-chartspec-and-issue.md).
 
-### `InputAdapter`
-`parse(source) -> AdapterResult`, where `AdapterResult` holds the `spec`, a list of `warnings`, and `provenance`.
+### `InputAdapter` (`chartlint.adapters`)
+`parse(source, *, max_rows) -> AdapterResult(spec, notices)`.
 
-- **Warnings** report what couldn't be represented, for example "`ax.annotate` ignored". An adapter never fails silently.
-- **Provenance** records where each field came from and how confident the adapter is. Code adapters are always fully confident. The Stage 2 image adapter will report lower confidence for, say, an axis domain read off pixels, and analyzers can lower an issue's severity when its evidence is uncertain.
+- **Unsupported input raises** `AdapterError(code, message, path)`. An adapter never silently misreads a chart. Things that are only *rendered*, like a text layer, become **notices**.
+- **Provenance** records where each field came from and how confident the adapter is. The Vega-Lite adapter marks computed domains as `default` or `inferred`. The Stage 2 image adapter will report lower confidence, and rules scale issue confidence by it.
+- `to_vega_lite(spec)` compiles back for rendering. It emits only authored and fixed values, so the original renders as its author saw it.
 
-### `Analyzer`
-`analyze(spec) -> list[Issue]`.
+### `Analyzer` (`chartlint.analysis`)
+`name` and `analyze(spec) -> list[Issue]`.
 
-- `RuleEngine` is an Analyzer that runs every registered `Rule`.
-- The Stage 2 ML classifier will be another Analyzer. A `Pipeline` runs all analyzers and merges or deduplicates their Issues.
+- `RuleEngine` is the Analyzer that runs rules. A misbehaving rule raises `RuleError` instead of producing bad output.
+- The Stage 2 ML classifier will be another Analyzer, passed to `run_pipeline(..., extra_analyzers=[...])`.
 
 ### `Rule`
-Each rule lives in its own module under `chartlint/rules/` and registers itself with a decorator. The registry discovers rules with `pkgutil`, so adding a rule means adding a file and nothing else. Each rule exposes:
+`Rule(id, title, rationale, check, fix=None)`, defined as a module-level `RULE` in its own module under `chartlint/rules/`. `discover_rules()` scans that package with `pkgutil`. It's a pure scan with no global registry, so adding a rule means adding a file.
 
-- `id`, `title`, `default_severity`
-- `check(spec) -> list[Issue]`
-- optionally `fix(spec, issue) -> ChartSpec | None`
+- `check(spec) -> Iterable[Issue]` is a pure function of the spec.
+- `fix(editor, issue) -> str | None` receives a `SpecEditor`, not a spec it could return. The editor's only write method is `editor.set(pointer, value)`, which calls `replace_at`. So every fix is re-validated, provenance-aware and recorded as `Change`s, and the fixer returns a human-readable description.
 
-### `Fixer`
-For each issue, the Fixer applies the matching rule's `fix`. Fixes are **pure**: they return a new spec and never mutate the input. Every fix is tested with *fix, re-analyze, assert the issue is gone*, and the honest fixtures must stay unchanged.
+### Pipeline and fixing
+`run_pipeline` first analyzes, then fixes **one issue per round**. Each round re-analyzes the current spec and fixes the strongest remaining original issue. Fixers always see fresh evidence, and an issue that an earlier fix already resolved disappears instead of being fixed twice. Every fix is tested with *fix, re-analyze, assert the issue is gone*.
 
 ### `Recommender` (Stage 2)
 `recommend(table, goal) -> list[ChartSpec]`. Because its output is an ordinary ChartSpec, recommendations go through the same lint pipeline, so ChartLint never recommends a misleading chart.
@@ -51,7 +51,7 @@ For each issue, the Fixer applies the matching rule's `fix`. Fixes are **pure**:
 | `api` (`chartlint_api`) | `core`, FastAPI | n/a. Business logic belongs in `core`. |
 | `web` | the API over HTTP, and generated TS types | Python code directly |
 
-The web app will get its TypeScript types by generating them from ChartSpec's JSON Schema, which Pydantic exports. That way the frontend and backend share one source of truth.
+The web app's TypeScript types are **generated**. Pydantic exports JSON Schemas to `schemas/`, and json-schema-to-typescript turns them into `web/src/generated/`. CI fails if either is stale, so the frontend and backend share one source of truth.
 
 ## Security note
 

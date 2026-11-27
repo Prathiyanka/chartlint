@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: early development (Stage 1).** The monorepo, tooling, CI and the [ChartSpec and Issue schemas](docs/proposals/0001-chartspec-and-issue.md) are done. The rules, fixer, adapters and UI come next. See the [roadmap](#roadmap).
+> **Status: early development (Stage 1).** A working vertical slice is done: paste Vega-Lite, then get the truncated-y-axis rule's verdict, a misleadingness score, an automatic fix, and the original and corrected charts side by side. The other seven rules are next. See the [roadmap](#roadmap).
 
 ## What it will catch
 | Rule | Why it misleads |
@@ -75,25 +75,40 @@ npm run check    # ruff, mypy, pytest, eslint, prettier, tsc, vitest, build
 
 ## Example
 
-This works today:
+Open http://localhost:5173, pick **Truncated bars**, and press **Analyze**. Or call the API directly:
 
 ```bash
-$ curl http://127.0.0.1:8000/health
-{"status":"ok","version":"0.1.0"}
+$ curl -s -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json" -d '{
+    "vega_lite": {
+      "data": {"values": [{"q": "Q1", "revenue": 102}, {"q": "Q4", "revenue": 109}]},
+      "mark": "bar",
+      "encoding": {
+        "x": {"field": "q", "type": "ordinal"},
+        "y": {"field": "revenue", "type": "quantitative", "scale": {"domain": [100, 110]}}
+      }
+    }
+  }'
 ```
 
-This is the target for the end of Stage 1, *not implemented yet*:
+The response, trimmed:
 
-```bash
-$ curl -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json" \
-    -d '{"vega_lite": {"mark": "bar", "encoding": {"y": {"field": "sales", "scale": {"domain": [95, 100]}}}, ...}}'
+```jsonc
 {
-  "issues": [{
-    "rule": "truncated-y-axis", "severity": "high",
-    "explanation": "Bars start at 95, not 0, so a 2% difference looks like 40%."
-  }],
-  "corrected_spec": { ... "scale": {"zero": true} ... },
-  "score": 0.72
+  "report": {
+    "issues": [{
+      "id": "truncated-y-axis:0:y",
+      "severity": "high",
+      "strength": 0.917,          // 92% of the tallest bar is cut off below the axis start
+      "explanation": "The y-axis starts at 100 instead of 0. Bars are measured from 100, so the differences between them look about 12.1× larger than they really are.",
+      "evidence": {"baseline": 100, "data_max": 109, "lie_factor": 12.111, "domain_source": "explicit"},
+      "regions": [{"kind": "axis", "layer": 0, "channel": "y"}, {"kind": "data_range", "start": 0, "end": 100, ...}]
+    }],
+    "score": {"score": 0.917, "contributions": [{"issue_id": "truncated-y-axis:0:y", "share": 0.917}]},
+    "fixes": [{"description": "Start the y-axis at 0",
+               "changes": [{"path": "/layers/0/encoding/y/scale/domain", "before": [100, 110], "after": [0, 110]}, ...]}]
+  },
+  "original_vega_lite": { ... },
+  "corrected_vega_lite": { ... "scale": {"domain": [0, 110], "zero": true} ... }
 }
 ```
 
@@ -101,11 +116,11 @@ $ curl -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json"
 **Stage 1:**
 1. Scaffold ✅
 2. Schemas ✅
-3. Rule engine and rules
-4. Fixer
-5. Vega-Lite and matplotlib adapters
-6. API
-7. Web UI
+3. Rule engine ✅, with 1 of 8 rules so far
+4. Fixer ✅, for the rules that exist
+5. Vega-Lite adapter (minimal) ✅, then matplotlib
+6. API ✅
+7. Web UI (basic) ✅, with the slider, highlights and what-if controls to come
 8. Fixtures and tests throughout
 
 **Stage 2+:**
@@ -125,6 +140,9 @@ $ curl -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json"
   - The matplotlib adapter **parses code statically instead of executing it**, so the API is safe to host.
   - **Analysis uses all the data even when the chart is sampled.** Over 5,000 rows, the chart renders a deterministic sample, but stats like min, max, sums and date gaps come from every row. So a spike hidden between sampled points still counts.
   - **Derived values can't contradict their source.** Severity comes from an issue's continuous strength through fixed thresholds. The misleadingness score is a noisy-OR whose per-issue shares add up exactly to the total, because noisy-OR is additive in log space.
+  - **Fixers can't bypass validation.** A fixer never returns a spec. It receives an editor whose only write method goes through the validated, provenance-aware edit path.
+  - **The rendered original matches what the author saw.** The Vega-Lite compiler emits only authored values, so Vega-Lite recomputes defaults like "nice" axis rounding itself. The corrected chart emits the fixed values exactly.
+  - **Types are generated from the backend, not written by hand.** Pydantic exports JSON Schemas, json-schema-to-typescript turns them into the frontend's types, and CI fails on drift.
   - **Provenance can't dangle.** Every spec edit goes through one function, which re-validates the spec and rewrites provenance for the changed path. A validator rejects provenance that points at nothing.
 - *(More to come as the project grows.)*
 
