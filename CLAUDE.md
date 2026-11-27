@@ -36,7 +36,12 @@ Everything revolves around a single internal representation, **`ChartSpec`**: a 
 
 ## Conventions
 - **Python:** 3.12+, strict mypy, ruff for lint and format, and pytest. Each package uses the `src/` layout.
-- **Pure functions:** rules and fixers never mutate a spec. Fixers return a new spec with `model_copy(update=...)` or `model_copy(deep=True)`.
+- **Pure functions:** rules and fixers never mutate a spec. Models are frozen.
+- **Edit specs only via `chartlint.spec.replace_at(spec, pointer, value)`.** It re-validates the whole spec, keeps provenance truthful by dropping entries at and under the path and marking it `fixed`, and returns a `Change` record. `model_copy(update=...)` is also re-validated, but it doesn't maintain provenance, so fixers must not use it on specs.
+- **Rules read aggregate facts from `spec.data.stats`, never raw columns.** Those facts are min, max, sum, date range, gaps and monotonicity. On data over the 5,000-row cap, the columns are a rendering sample but `stats` covers every row.
+- **Rules read trust with `spec.confidence_of(pointer)`.** It defaults to 1.0, and an Issue's `confidence` should reflect it.
+- **Severity is derived from `Issue.strength`; never set it.** The score (`AnalysisReport.score`) is derived too.
+- **Passthrough is for rendering only.** Rules must never read `vl_passthrough` or `vl_unmodeled_layers`.
 - **One rule per module** in `core/src/chartlint/rules/`. Rules register themselves with a decorator and are discovered automatically, so nothing needs editing in a central list.
 - **Every rule and fixer has tests**, run against a *misleading* fixture and an *honest* fixture. Every fix also gets a fix-then-reanalyze test that asserts the issue is gone.
 - **matplotlib adapter:** static AST parsing only. **Never execute user code.** Unsupported constructs produce explicit warnings.
@@ -52,6 +57,7 @@ uv run ruff check .            # lint
 uv run ruff format --check .   # format check (drop --check to fix)
 uv run mypy                    # type check
 uv run pytest                  # tests
+uv run python -m chartlint.spec.schema schemas   # regenerate JSON Schemas after model changes
 
 # Web
 npm install                    # installs web workspace
@@ -69,8 +75,8 @@ npm run check
 ## Stage roadmap
 **Stage 1** (current):
 1. ✅ Monorepo scaffold, tooling, CI, README.
-2. 🟡 ChartSpec and Issue schemas. A proposal is in `docs/proposals/0001-chartspec-and-issue.md` and is **awaiting review; do not build on it yet.**
-3. Rule engine and plugin registry, plus these rules: truncated y-axis (bar/area), dual-axis scale mismatch, uneven or non-monotonic time intervals, inverted axis, pie with too many slices or not summing to 100%, 3D or area-encoded distortion, extreme aspect ratio, and missing axis labels or zero baseline.
+2. ✅ ChartSpec and Issue schemas in `core/src/chartlint/spec/`. The design and decision log are in `docs/proposals/0001-chartspec-and-issue.md`, and the JSON Schemas are in `schemas/`.
+3. ⏸ **Next, waiting for the user's go-ahead:** the rule engine. Start by defining the `Rule`, `Analyzer`, `InputAdapter` and `Recommender` protocols. Then the rule engine and plugin registry and plugin registry, plus these rules: truncated y-axis (bar/area), dual-axis scale mismatch, uneven or non-monotonic time intervals, inverted axis, pie with too many slices or not summing to 100%, 3D or area-encoded distortion, extreme aspect ratio, and missing axis labels or zero baseline.
 4. A fixer for each rule where a fix is possible.
 5. Adapters: Vega-Lite JSON first, then the matplotlib AST subset.
 6. API: `POST /analyze` takes a spec or code and returns issues, a corrected spec and a score. Also `GET /rules`.

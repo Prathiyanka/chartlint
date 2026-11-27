@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: early development (Stage 1).** The monorepo, tooling and CI are in place. The ChartSpec and Issue schemas are in [design review](docs/proposals/0001-chartspec-and-issue.md). The rules, fixer, adapters and UI come next. See the [roadmap](#roadmap).
+> **Status: early development (Stage 1).** The monorepo, tooling, CI and the [ChartSpec and Issue schemas](docs/proposals/0001-chartspec-and-issue.md) are done. The rules, fixer, adapters and UI come next. See the [roadmap](#roadmap).
 
 ## What it will catch
 | Rule | Why it misleads |
@@ -100,7 +100,7 @@ $ curl -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json"
 ## Roadmap
 **Stage 1:**
 1. Scaffold ✅
-2. Schemas 🟡 (in review)
+2. Schemas ✅
 3. Rule engine and rules
 4. Fixer
 5. Vega-Lite and matplotlib adapters
@@ -123,6 +123,9 @@ $ curl -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json"
   - **Rules are plugins** that register themselves.
   - **Fixers are pure functions**, which makes every fix testable as "fix, re-analyze, issue gone".
   - The matplotlib adapter **parses code statically instead of executing it**, so the API is safe to host.
+  - **Analysis uses all the data even when the chart is sampled.** Over 5,000 rows, the chart renders a deterministic sample, but stats like min, max, sums and date gaps come from every row. So a spike hidden between sampled points still counts.
+  - **Derived values can't contradict their source.** Severity comes from an issue's continuous strength through fixed thresholds. The misleadingness score is a noisy-OR whose per-issue shares add up exactly to the total, because noisy-OR is additive in log space.
+  - **Provenance can't dangle.** Every spec edit goes through one function, which re-validates the spec and rewrites provenance for the changed path. A validator rejects provenance that points at nothing.
 - *(More to come as the project grows.)*
 
 ## License
