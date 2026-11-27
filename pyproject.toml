@@ -54,7 +54,7 @@ known-first-party = ["chartlint", "chartlint_api"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["core/src", "core/tests", "api/src", "api/tests"]
+files = ["core/src", "core/tests", "api/src", "api/tests", "docs/proposals"]
 plugins = ["pydantic.mypy"]
 mypy_path = ["core/src", "api/src"]
 explicit_package_bases = true
