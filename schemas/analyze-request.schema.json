@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "properties": {
+    "vega_lite": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "description": "A Vega-Lite spec with inline data.",
+      "title": "Vega Lite",
+      "type": "object"
+    },
+    "max_rows": {
+      "default": 5000,
+      "description": "Row cap for rendering. Analysis always uses the full data.",
+      "maximum": 50000,
+      "minimum": 2,
+      "title": "Max Rows",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vega_lite"
+  ],
+  "title": "AnalyzeRequest",
+  "type": "object"
+}
