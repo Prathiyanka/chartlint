@@ -1,0 +1,70 @@
+[project]
+name = "chartlint-workspace"
+version = "0.0.0"
+description = "ChartLint monorepo workspace root (not published)"
+requires-python = ">=3.12"
+dependencies = ["chartlint", "chartlint-api"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["core", "api"]
+
+[tool.uv.sources]
+chartlint = { workspace = true }
+chartlint-api = { workspace = true }
+
+# ---------- ruff ----------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "N",        # naming
+    "RUF",      # ruff-specific
+    "PT",       # pytest style
+    "C4",       # comprehensions
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["chartlint", "chartlint_api"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+
+# ---------- mypy ----------
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["core/src", "core/tests", "api/src", "api/tests"]
+plugins = ["pydantic.mypy"]
+mypy_path = ["core/src", "api/src"]
+explicit_package_bases = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ---------- pytest ----------
+[tool.pytest.ini_options]
+testpaths = ["core/tests", "api/tests"]
+addopts = "-ra --strict-markers --import-mode=importlib"

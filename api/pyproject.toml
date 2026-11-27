@@ -1,0 +1,17 @@
+[project]
+name = "chartlint-api"
+version = "0.1.0"
+description = "FastAPI service exposing ChartLint analysis and fixes."
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["chartlint", "fastapi>=0.115", "uvicorn[standard]>=0.32"]
+
+[tool.uv.sources]
+chartlint = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chartlint_api"]
