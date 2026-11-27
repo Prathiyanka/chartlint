@@ -23,7 +23,11 @@ class AnalyzeRequest(BaseModel):
     )
 
 
-class AnalyzeResponse(BaseModel):
+class _Response(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class AnalyzeResponse(_Response):
     report: AnalysisReport
     original_vega_lite: dict[str, JsonValue] = Field(
         description="The parsed chart, compiled back to Vega-Lite for side-by-side rendering."
@@ -33,18 +37,18 @@ class AnalyzeResponse(BaseModel):
     )
 
 
-class RuleSummary(BaseModel):
+class RuleSummary(_Response):
     id: str
     title: str
     rationale: str
     fixable: bool
 
 
-class ErrorDetail(BaseModel):
+class ErrorDetail(_Response):
     code: Literal["unsupported", "invalid", "rule-error"]
     message: str
     path: str = ""
 
 
-class ErrorResponse(BaseModel):
+class ErrorResponse(_Response):
     detail: ErrorDetail

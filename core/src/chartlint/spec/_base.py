@@ -17,7 +17,14 @@ class StrictModel(BaseModel):
     * :meth:`model_copy` re-runs validation, so no code path can produce an invalid spec.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        allow_inf_nan=False,
+        # Serialized output always contains defaulted fields, so output schemas mark them
+        # required. Generated TypeScript types then match what the API actually sends.
+        json_schema_serialization_defaults_required=True,
+    )
 
     def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self:
         """Copy with ``update`` applied, **re-validated** (Pydantic's default skips validation)."""

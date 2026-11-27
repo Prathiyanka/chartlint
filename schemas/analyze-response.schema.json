@@ -52,6 +52,11 @@
         }
       },
       "required": [
+        "spec_version",
+        "issues",
+        "corrected",
+        "fixes",
+        "notices",
         "score"
       ],
       "title": "AnalysisReport",
@@ -147,6 +152,14 @@
           "type": "boolean"
         }
       },
+      "required": [
+        "vl_passthrough",
+        "title",
+        "orient",
+        "labels",
+        "ticks",
+        "grid"
+      ],
       "title": "Axis",
       "type": "object"
     },
@@ -174,6 +187,7 @@
         }
       },
       "required": [
+        "kind",
         "layer",
         "channel"
       ],
@@ -223,6 +237,7 @@
         }
       },
       "required": [
+        "kind",
         "part"
       ],
       "title": "ChartPartRegion",
@@ -301,10 +316,16 @@
         }
       },
       "required": [
+        "vl_passthrough",
+        "spec_version",
+        "title",
+        "description",
         "data",
         "layers",
+        "resolve",
         "size",
-        "meta"
+        "meta",
+        "vl_unmodeled_layers"
       ],
       "title": "ChartSpec",
       "type": "object"
@@ -353,7 +374,9 @@
       "required": [
         "count",
         "nulls",
-        "distinct"
+        "distinct",
+        "numeric",
+        "temporal"
       ],
       "title": "ColumnStats",
       "type": "object"
@@ -391,6 +414,7 @@
         }
       },
       "required": [
+        "kind",
         "layer",
         "channel",
         "start",
@@ -424,6 +448,7 @@
       },
       "required": [
         "original_rows",
+        "method",
         "stats"
       ],
       "title": "DataSample",
@@ -472,7 +497,8 @@
         }
       },
       "required": [
-        "columns"
+        "columns",
+        "sample"
       ],
       "title": "Dataset",
       "type": "object"
@@ -501,6 +527,10 @@
           "title": "Tilt Degrees"
         }
       },
+      "required": [
+        "three_d",
+        "tilt_degrees"
+      ],
       "title": "Effects",
       "type": "object"
     },
@@ -571,6 +601,14 @@
           "default": null
         }
       },
+      "required": [
+        "vl_passthrough",
+        "x",
+        "y",
+        "color",
+        "size",
+        "theta"
+      ],
       "title": "Encoding",
       "type": "object"
     },
@@ -627,8 +665,12 @@
         }
       },
       "required": [
+        "vl_passthrough",
         "field",
-        "type"
+        "type",
+        "aggregate",
+        "scale",
+        "axis"
       ],
       "title": "FieldEncoding",
       "type": "object"
@@ -648,7 +690,8 @@
         }
       },
       "required": [
-        "source"
+        "source",
+        "confidence"
       ],
       "title": "FieldProvenance",
       "type": "object"
@@ -699,6 +742,7 @@
         }
       },
       "required": [
+        "kind",
         "x0",
         "y0",
         "x1",
@@ -815,9 +859,14 @@
       "required": [
         "id",
         "rule_id",
+        "analyzer",
         "strength",
+        "confidence",
         "title",
         "explanation",
+        "evidence",
+        "regions",
+        "fixable",
         "severity"
       ],
       "title": "Issue",
@@ -854,8 +903,10 @@
         }
       },
       "required": [
+        "vl_passthrough",
         "mark",
-        "encoding"
+        "encoding",
+        "name"
       ],
       "title": "Layer",
       "type": "object"
@@ -903,7 +954,11 @@
         }
       },
       "required": [
-        "type"
+        "vl_passthrough",
+        "type",
+        "color",
+        "inner_radius",
+        "effects"
       ],
       "title": "Mark",
       "type": "object"
@@ -946,6 +1001,7 @@
         }
       },
       "required": [
+        "kind",
         "layer",
         "rows"
       ],
@@ -1006,7 +1062,9 @@
       },
       "required": [
         "code",
-        "message"
+        "message",
+        "level",
+        "details"
       ],
       "title": "Notice",
       "type": "object"
@@ -1062,6 +1120,10 @@
           "type": "string"
         }
       },
+      "required": [
+        "x",
+        "y"
+      ],
       "title": "Resolve",
       "type": "object"
     },
@@ -1156,6 +1218,15 @@
           "title": "Range"
         }
       },
+      "required": [
+        "vl_passthrough",
+        "type",
+        "domain",
+        "categories",
+        "zero",
+        "reverse",
+        "range"
+      ],
       "title": "Scale",
       "type": "object"
     },
@@ -1190,7 +1261,8 @@
         }
       },
       "required": [
-        "score"
+        "score",
+        "contributions"
       ],
       "title": "ScoreBreakdown",
       "type": "object"
@@ -1317,8 +1389,13 @@
         }
       },
       "required": [
+        "vl_passthrough",
         "field",
-        "type"
+        "type",
+        "aggregate",
+        "scale",
+        "axis",
+        "mapping"
       ],
       "title": "SizeEncoding",
       "type": "object"
@@ -1350,7 +1427,8 @@
         }
       },
       "required": [
-        "source"
+        "source",
+        "provenance"
       ],
       "title": "SpecMeta",
       "type": "object"

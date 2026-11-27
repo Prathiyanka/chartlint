@@ -34,4 +34,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generated API types are up to date
+        run: |
+          npm run gen:types -w @chartlint/web
+          git diff --exit-code -- web/src/generated
       - run: npm run check:web

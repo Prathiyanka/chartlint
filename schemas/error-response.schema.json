@@ -24,7 +24,8 @@
       },
       "required": [
         "code",
-        "message"
+        "message",
+        "path"
       ],
       "title": "ErrorDetail",
       "type": "object"
