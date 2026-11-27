@@ -44,6 +44,9 @@ select = [
     "C4",       # comprehensions
 ]
 
+# Intentional math notation in docstrings (e.g. the score formula).
+allowed-confusables = ["×", "−"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["chartlint", "chartlint_api"]
 
