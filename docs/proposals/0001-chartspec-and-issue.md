@@ -1,7 +1,7 @@
 # Proposal 0001: ChartSpec and Issue schemas
 
-**Status:** 🟡 Draft, awaiting review. Nothing is built on these schemas until they're approved.
-**Code sketch:** [`chartspec_sketch.py`](chartspec_sketch.py). It is type-checked and linted, and running it validates three example specs and a report.
+**Status:** ✅ Accepted with amendments (2026-11-27). Implemented in [`core/src/chartlint/spec/`](../../core/src/chartlint/spec).
+The amendments from review are marked **[Amended]** below, and the [decision log](#decision-log) records the review answers.
 
 ## Why this matters
 Every adapter writes ChartSpecs and every rule, fixer and UI component reads them. A wrong call here gets expensive later. The schema has to make the eight Stage 1 rules **easy to write**, and it has to make room for the Stage 2 components without a breaking change:
@@ -10,133 +10,143 @@ Every adapter writes ChartSpecs and every rule, fixer and UI component reads the
 - the ML classifier, which is another source of Issues
 - the recommender, which produces specs
 
-## Decisions, with tradeoffs
+## Decisions
 
-### D1. A normalized internal model, *not* raw Vega-Lite
-| Option | Pros | Cons |
-|---|---|---|
-| A. Store Vega-Lite JSON as-is | No converter needed, and it renders directly | VL has many ways to say one thing: shorthand, `layer`, `repeat`, `transform` and config defaults. Every rule would need to handle all of them. VL also can't express 3D effects, provenance or "unknown". |
-| **B. Normalized model, VL-flavored names, compiled to VL for rendering** ✅ | One canonical form, so rules stay short. The model carries what VL can't. It is strongly typed end to end. | We have to write `to_vega_lite()`, and the VL adapter becomes a real parser. VL features we don't model are lost, but we report them as adapter warnings. |
+### D1. A normalized internal model, not raw Vega-Lite, with passthrough **[Amended]**
+ChartSpec is a normalized model that uses Vega-Lite's vocabulary (`mark`, `encoding`, `field`, `type`, `scale`, `axis`, `resolve`) and is compiled to Vega-Lite for rendering. That's the same reason compilers use an IR: N front ends × M analyses becomes N + M pieces of work instead of N × M.
 
-**Recommendation: B.** It's the same reason compilers use an IR: N front ends × M analyses becomes N + M pieces of work instead of N × M. Vocabulary stays close to VL (`mark`, `encoding`, `field`, `type`, `scale`, `axis`, `resolve`), so the compiler step is thin.
+**Passthrough, so rendering round-trips:**
+- `ChartSpec`, `Layer`, `Mark`, `Encoding`, `FieldEncoding`, `Scale` and `Axis` each have a `vl_passthrough: dict[str, JSON]` holding the Vega-Lite properties we don't model, such as `strokeWidth`, `tooltip`, `labelAngle`, `nice` and `config`. Rules never read it. The VL compiler merges it back in.
+- `ChartSpec.vl_unmodeled_layers` holds whole VL layers we don't model, for example a `text` layer. They're drawn on top as-is, and the adapter emits a notice that they weren't analyzed.
 
-### D2. Store *effective* values, not just what the author wrote
-Libraries have different defaults. Vega-Lite bar charts include zero by default, while matplotlib autoscales with 5% margins. If the spec stored only what the author typed, every rule would have to re-implement every library's defaults.
+**Passthrough can't hide meaning.** Each model rejects passthrough keys that are either modeled, such as `scale.domain`, or *semantic*, meaning they change what is drawn in ways rules must see:
 
-**Recommendation:** each adapter resolves defaults, so for example `Scale.domain` is the domain that will actually be drawn. **Provenance** then records *where each value came from* (see D4). Rules see one consistent truth and can still tell "the author truncated the axis on purpose" apart from "this is the library default".
+- `scale.domainMin`, `domainMax`, `domainMid` and `domainRaw`
+- `encoding.x2` and `y2`
+- the field-level `bin`, `timeUnit`, `sort` and `title`
+- the layer-level `data` and `transform`
 
-### D3. Inline, columnar data
-| Option | Pros | Cons |
-|---|---|---|
-| **Inline columns** `{"sales": (96, 97.5, 99)}` ✅ | Rules need real values: pie sums, time gaps, data min vs axis min. Columnar form makes column statistics trivial, and equal lengths are validated once. | Large datasets bloat the payload, so the API caps row count. |
-| Inline rows (VL `values`) | Matches VL | Every rule has to scan dicts, and keys can be inconsistent |
-| URL or reference | Small payload | The server would have to fetch user-supplied URLs, which is an SSRF risk. It isn't needed for Stage 1. |
+The adapter has to lower these into modeled fields or reject them, so a misleading axis range can't slip past the rules through passthrough.
 
-**Recommendation:** inline columnar. Converting to VL rows happens in `to_vega_lite()`. Temporal values are ISO strings and continuous temporal domains are epoch ms. A `DataRef` variant can be added later as a union member without breaking anything.
+### D2. Store *effective* values
+Each adapter resolves its library's defaults, so `Scale.domain` is the domain that is actually drawn. Provenance (D4) records whether a value was explicit, a default, inferred, estimated or fixed. Rules see one consistent truth and can still tell "the author truncated the axis" apart from "this is the library default".
 
-### D4. Represent "unknown" explicitly, and record provenance
-The image adapter will read an axis range off pixels with some uncertainty, or fail to read it at all.
+### D3. Inline, columnar data with full-data stats **[Amended]**
+- Data is stored as inline columns: `{"sales": (96, 97.5, 99)}`. Temporal values are ISO-8601 strings, and continuous temporal domains are epoch ms.
+- **Row cap.** `Dataset.from_columns(columns, max_rows=5000)` takes a configurable cap.
+- **Stats come from the full data, before sampling.** For each column we compute the count, nulls and distinct values. Numeric columns also get min, max, sum and monotonicity. Temporal columns also get the full date range, the min and max gap, and monotonicity.
+- **How sampling works.** When data is over the cap, the columns are sampled systematically. Sampling is deterministic, keeps row order, and always keeps the first and last rows. The sample is used **only for rendering**. The full-data stats are stored in `Dataset.sample.stats`.
+- **Rules read `dataset.stats`, never raw columns, for aggregate facts.** On unsampled data, `stats` is computed from the columns. On sampled data, it returns the stored full-data stats.
+- **Sampling is surfaced.** `Dataset.sampling_notice()` produces a `data-sampled` Notice, which the pipeline puts in `AnalysisReport.notices` for the API and UI to show.
 
-- A **`None` field means unknown.** Rules that need it skip the check rather than guess.
-- **`meta.provenance`** is a sparse map from JSON Pointer to `{source, confidence}`. `source` is one of `explicit`, `default`, `inferred`, `estimated` or `fixed`. A missing path means explicit with confidence 1.0, so code adapters write almost nothing.
-- Rules multiply their Issue's `confidence` by the confidence of the evidence they relied on.
+*Known limit, to revisit at the adapter step:* stats are per **raw column**. For aggregated encodings, such as bars showing `sum(sales)` by region, the adapter should aggregate the full data **before** building the Dataset, so the bars' own values are what get stats.
 
-*Alternative considered:* wrapping every field as `Uncertain[T] = {value, confidence}`. That's more precise, but it makes every rule and every fixer unwrap values, and it doubles the size of the generated TypeScript types. A sparse side map keeps the common case, code input, clean.
+### D4. Unknown means `None`, and provenance is a separate sparse map **[Amended]**
+- A `None` field means unknown. Rules that need it skip the check rather than guess.
+- `meta.provenance` maps a JSON Pointer to `{source, confidence}`, for example `"/layers/0/encoding/y/scale/domain"`. An entry applies to its pointer and everything under it, and the longest matching prefix wins.
+- **The helper `spec.provenance_of(ptr)` and `spec.confidence_of(ptr)`** returns explicit with confidence 1.0 when no entry matches.
+- **No dangling provenance.** A ChartSpec validator rejects any entry whose pointer doesn't resolve to a non-`None` value. That makes a dangling entry impossible to construct, and tests cover it.
+- **Fixers edit only through `replace_at(spec, ptr, value)`.** It works in four steps:
+  1. It drops provenance entries at and under `ptr`.
+  2. It records `ptr` as `fixed`, or records nothing if the new value is `None`.
+  3. It re-validates the whole spec.
+  4. It returns the `Change(path, before, after)`.
 
-### D5. Chart type: one `Layer` model with a `mark` enum and a validator
-| Option | Pros | Cons |
-|---|---|---|
-| **One `Layer` with `mark.type` plus a validator for required channels** ✅ | Close to VL. Switching chart type in the what-if controls is a one-field change. Few models. | The type system won't stop a pie from having an `x`. The validator catches it at runtime. |
-| Discriminated union `BarLayer \| PieLayer \| ...` | Impossible states can't be represented, and you get exhaustive `match` | Switching chart type means converting between models. 6+ models duplicate x/y. |
+### D5. One `Layer` type with a `mark.type` field **[Amended]**
+- **Required-field checks run on every change.** Validators check the required channels: x and y for cartesian marks, theta for `arc`. They also check forbidden channels: an arc can't have x or y, and a cartesian mark can't have theta. Every field must exist in the data, and all layers must share one coordinate system.
+- **Every way of changing a spec is validated.** Models are frozen, `model_copy(update=...)` is overridden to re-validate, and `replace_at` re-validates. So a what-if switch from `bar` to `arc` without a theta channel fails right away, with a clear error.
+- **Dual y-axes** are two or more layers with a `y` encoding plus `resolve.y = "independent"`, each with its own `axis.orient` (left or right). An independent y with fewer than two y layers is rejected. `spec.has_dual_y` reports whether a spec has one.
 
-**Recommendation:** one Layer plus a validator. What-if chart-type switching is a headline UI feature, and the validator gives the same guarantees at the boundary.
+### D6. Regions are semantic, in data space, not pixels
+`Region` is a union discriminated on `kind`:
 
-**Multi-layer specs** cover dual axes: two layers with `resolve.y = "independent"` and axes oriented left and right, the same as VL. **Pie** is `arc` with a `theta` channel, as in VL, and a donut adds `inner_radius`. **3D and tilt** live in `mark.effects`, which VL can't render. The renderer draws the flat version and the UI shows a "rendered without 3D" badge. **Size encoding** records `mapping: area | radius | length`, because mapping a value to radius is a classic distortion.
+- `axis`
+- `data_range`, for example the hidden band from 0 to 95
+- `marks`, which addresses marks by row index
+- `chart`
+- `image_box`, reserved for Stage 2 image input, with normalized 0–1 coordinates
 
-### D6. Issue regions are semantic, in data space, not pixels
-| Option | Pros | Cons |
-|---|---|---|
-| **Data-space regions** (axis, data range, marks by row, chart part) ✅ | Renderer-independent. They survive resizing. The *same* region can be highlighted on both the original and the corrected chart. Testable without rendering. | The UI has to map them to pixels. That's easy with Vega's `view.scale(...)` API. |
-| Pixel boxes | Trivial to draw | Tied to one rendering size, and meaningless for code input |
+The UI maps regions to pixels with Vega's scale functions. That way, highlights survive resizing and work on both the original and the corrected chart.
 
-**Recommendation:** a discriminated union on `kind`: `axis`, `data_range`, `marks`, `chart`, and a reserved `image_box` with normalized 0–1 coordinates for Stage 2 image input.
+### D7. Strength, derived severity, and the score breakdown **[Amended]**
+- **`strength` is the single source of truth.** It's in [0, 1] and continuous, defined per rule, for example a normalized lie factor.
+- **`severity` is derived from strength** using fixed thresholds, so the two can't disagree. It's serialized, but input with a severity that doesn't match the strength is rejected.
 
-### D7. Severity, magnitude, and the misleadingness score
-Each Issue carries three numbers:
-
-- **`severity`** is `info`, `low`, `medium` or `high`. It's a coarse label for people and drives icons and sorting.
-- **`magnitude`** is in [0, 1] and continuous, defined per rule. For truncation, for example, it's a normalized [Tufte lie factor](https://en.wikipedia.org/wiki/Lie_factor). It makes the **what-if score move smoothly** as you drag the y-axis start, instead of jumping between severity buckets.
+  | strength | severity |
+  |---|---|
+  | < 0.20 | info |
+  | 0.20 – 0.45 | low |
+  | 0.45 – 0.70 | medium |
+  | ≥ 0.70 | high |
 - **`confidence`** is in [0, 1] and comes from provenance or from the ML classifier.
-
-**Score = noisy-OR:** `1 − Π(1 − w(severity) · magnitude · confidence)`.
-
-- It's bounded in [0, 1].
-- It's monotonic, so adding an issue never lowers the score.
-- Ten small issues don't add up to more than 100%.
-- It doesn't depend on order.
-
-The UI shows it as 0–100. *Alternatives:* a plain sum, which is unbounded and needs clipping, or a max, which ignores multiple issues.
-
-**Issue ids are stable** (`"{rule_id}:{layer}:{channel}"`), so the UI keeps an issue selected while what-if controls re-run the analysis. `evidence` is a structured dict, such as `{"baseline": 95, "data_min": 96}`, so the UI can show numbers and tests can assert on them without parsing prose.
+- **Score (noisy-OR):** `score = 1 − Π(1 − strengthᵢ·confidenceᵢ)`. It's bounded, monotonic and doesn't depend on order, and ten small issues never add up to more than 100%.
+- **Per-issue breakdown.** `AnalysisReport.score` is a `ScoreBreakdown`, which holds the total and each issue's `weight` (strength × confidence) and `share` of the total.
+  - The shares **add up exactly to the score**. Noisy-OR is additive in log space: `−ln(1 − score) = Σ −ln(1 − wᵢ)`. So each issue's share is proportional to its `−ln(1 − wᵢ)`.
+  - The score is computed from the issues and can't be set independently. A stale score in the input is rejected.
+- Issue ids are stable (`"{rule_id}:{layer}:{channel}"`), so the UI keeps an issue selected while what-if re-runs happen.
 
 ### D8. Fixes report their changes
-`Rule.fix` returns `(new_spec, AppliedFix)`, and `AppliedFix.changes` is a list of `{path, before, after}`. That powers UI copy like *"y-axis start: 95 → 0"* and makes fixes auditable in tests. Fixed fields get `provenance.source = "fixed"`.
+`AppliedFix.changes` is a list of `Change(path, before, after)`. It powers UI copy like "y-axis start: 95 → 0" and makes fixes auditable in tests. The report also checks that every fix refers to an issue that exists.
 
 ### D9. Immutability and versioning
-- Models are `frozen=True, extra="forbid"`, and collections are tuples. Fixers use `model_copy(update=...)`, with a small `replace_at(spec, pointer, value)` helper for nested edits.
-- Pydantic `frozen` blocks attribute assignment but not mutation inside dicts. A test fixture will deep-compare each spec before and after every rule and fixer, to enforce "pure" for real.
-- `extra="forbid"` means typos in input JSON fail loudly instead of being silently ignored.
-- `spec_version: Literal["0.1"]` is on both ChartSpec and AnalysisReport. Breaking changes bump the version, and the API rejects versions it doesn't know.
+- Models are `frozen=True`, `extra="forbid"` and `allow_inf_nan=False`, and collections are tuples.
+- `spec_version: "0.1"` is on ChartSpec and AnalysisReport.
+- JSON Schemas are exported to `schemas/`, and a test fails if they're out of date. That keeps the planned TypeScript type generation tied to the Python models.
+
+### D10. Room for annotations later (not built) **[Added]**
+Facets and text annotations are out of scope for Stage 1. The schema leaves room for annotations in three ways:
+
+1. Today, VL text layers round-trip through `vl_unmodeled_layers`. They render but aren't analyzed.
+2. Later, an optional `ChartSpec.annotations: tuple[Annotation, ...] = ()` field is additive. It's a minor version bump, and existing specs stay valid.
+3. `Region` is an open discriminated union, so an `annotation` region kind can be added without touching the existing kinds.
 
 ## Schema at a glance
 ```
 ChartSpec
 ├─ spec_version, title?, description?
-├─ data: Dataset { columns: {name: (scalar, ...)} }
+├─ data: Dataset { columns, sample?: { original_rows, method, stats } }   .stats → full-data stats
 ├─ layers: (Layer, ...)≥1
 │   └─ Layer { mark: Mark{type, color?, inner_radius?, effects{three_d, tilt_degrees?}},
-│              encoding: { x?, y?, color?, size?, theta? : FieldEncoding },
-│              name? }
+│              encoding: Encoding{ x?, y?, color?, size?, theta? }, name? }
 │        FieldEncoding { field, type, aggregate?, scale: Scale, axis?: Axis }
 │        Scale { type?, domain?, categories?, zero?, reverse, range? }
 │        Axis  { title?, orient?, labels, ticks, grid }
 ├─ resolve: { x, y : shared | independent }
 ├─ size: { width, height } → aspect_ratio
-└─ meta: { source, provenance: {json_pointer: {source, confidence}} }
+├─ meta: { source, provenance: {json_pointer: {source, confidence}} }
+└─ vl_unmodeled_layers                       (+ vl_passthrough on most models)
 
-AnalysisReport { spec_version, issues: (Issue,...), score, corrected?: ChartSpec, fixes: (AppliedFix,...) }
-Issue { id, rule_id, analyzer, severity, magnitude, confidence, title, explanation,
-        evidence: {k: v}, regions: (Region,...), fixable }
-Region = axis | data_range | marks | chart | image_box   (discriminated on "kind")
+AnalysisReport { spec_version, issues, score: ScoreBreakdown (derived), corrected?, fixes, notices }
+Issue { id, rule_id, analyzer, strength, severity (derived), confidence, title, explanation,
+        evidence, regions, fixable }
 ```
 
-## How each Stage 1 rule reads the schema (sanity check)
+## How each Stage 1 rule reads the schema
 | Rule | Reads |
 |---|---|
-| Truncated y-axis | `mark.type ∈ {bar, area}`, `y.scale.domain[0]` vs 0, `y.scale.zero`, data min, and provenance (explicit vs default) |
-| Dual-axis mismatch | `resolve.y == independent`, both layers' `y.scale.domain`, and the data ranges |
-| Uneven time intervals | `x.type == temporal` with a band or point scale, plus the gaps between x values |
+| Truncated y-axis | `mark.type ∈ {bar, area}`, `y.scale.domain[0]` vs `stats[y].numeric.min`, and provenance |
+| Dual-axis mismatch | `spec.has_dual_y`, each y layer's `scale.domain`, and stats ranges |
+| Uneven time intervals | `x.type == temporal` with a band or point scale, plus `stats[x].temporal.min_gap_ms` and `max_gap_ms` |
+| Non-monotonic time | `stats[x].temporal.monotonic` |
 | Inverted axis | `scale.reverse` |
-| Pie problems | `mark.type == arc`, slice count, and the sum of the theta column |
-| 3D or area distortion | `mark.effects.three_d`, `tilt_degrees`, `size.mapping` |
-| Extreme aspect ratio | `size.aspect_ratio` and line slopes (banking to 45°) |
+| Pie problems | `mark.type == arc`, `stats[theta].count` and `.numeric.sum` |
+| 3D or area distortion | `mark.effects`, `size.mapping` |
+| Extreme aspect ratio | `size.aspect_ratio` and the data range |
 | Missing labels or zero baseline | `axis.title`, `axis.labels`, `scale.zero` |
 
-Each rule maps directly onto fields in the schema, and none needs library-specific knowledge.
-
-## Extension protocols (in the sketch)
-`InputAdapter.parse(source) -> AdapterResult(spec, warnings)`, `Analyzer.analyze(spec) -> list[Issue]`, `Rule.check` and `Rule.fix`, and `Recommender.recommend(data, goal) -> list[ChartSpec]`. Because the recommender outputs ChartSpecs, its output runs through the linter like everything else.
-
 ## Not included (deliberately)
-- Facets, small multiples, `repeat` and `concat`. Add them later as `ChartSpec.facet`.
-- Data transforms such as filter, calculate and bin. Adapters apply them before building the spec.
-- Text annotations. Could be added if a future rule needs them, for example "annotation contradicts data".
+- Facets, small multiples, `repeat` and `concat`.
+- Data transforms. Adapters lower them before building the spec.
+- Text annotations (see D10).
 - Plotly. The `SourceKind` exists, but the adapter isn't in Stage 1.
+- The extension-point protocols (`InputAdapter`, `Analyzer`, `Rule`, `Recommender`). They land with the rule engine and adapter steps.
 
-## Questions for you
-1. **D1:** do you agree with a normalized model over raw Vega-Lite?
-2. **D3:** is a row cap for the API OK, for example 5,000 rows? Larger data would be sampled with a warning.
-3. **D4:** a sparse provenance map, or a per-field `Uncertain[T]` wrapper?
-4. **D5:** one Layer plus a validator, or a discriminated union per chart type?
-5. **D7:** keep `magnitude` separate from `severity`, or use severity alone (simpler, but the score moves in steps)?
-6. **Scope:** do any of the exclusions above (facets, annotations) matter for your demo examples?
+## Decision log
+| # | Question | Decision |
+|---|---|---|
+| 1 | Normalized model vs raw VL | Normalized, **plus passthrough for unmodeled VL props** |
+| 2 | Row cap | 5,000, configurable. **Stats on full data before sampling.** Sampled rows are for rendering only, and sampling is surfaced as a notice. |
+| 3 | Provenance shape | Separate sparse map. **Fixer updates or removes entries.** Helper defaults to 1.0, and there's a dangling-pointer check. |
+| 4 | Chart-type modeling | One Layer with a type field. **Validation on every change.** Dual y supported. |
+| 5 | Strength vs severity | Continuous strength 0–1, **severity derived from it by fixed thresholds**, and the **score has a per-issue breakdown** |
+| 6 | Exclusions | Small multiples and annotations excluded. **Leave room for annotations** (D10). |
