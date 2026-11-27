@@ -1,0 +1,914 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Axis": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "orient": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "right",
+                "top",
+                "bottom"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Orient"
+        },
+        "labels": {
+          "default": true,
+          "title": "Labels",
+          "type": "boolean"
+        },
+        "ticks": {
+          "default": true,
+          "title": "Ticks",
+          "type": "boolean"
+        },
+        "grid": {
+          "default": false,
+          "title": "Grid",
+          "type": "boolean"
+        }
+      },
+      "title": "Axis",
+      "type": "object"
+    },
+    "ColumnStats": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "nulls": {
+          "minimum": 0,
+          "title": "Nulls",
+          "type": "integer"
+        },
+        "distinct": {
+          "minimum": 0,
+          "title": "Distinct",
+          "type": "integer"
+        },
+        "numeric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NumericStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "temporal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TemporalStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "count",
+        "nulls",
+        "distinct"
+      ],
+      "title": "ColumnStats",
+      "type": "object"
+    },
+    "DataSample": {
+      "additionalProperties": false,
+      "description": "Present only when the columns are a sample. Holds the full-data facts.",
+      "properties": {
+        "original_rows": {
+          "exclusiveMinimum": 0,
+          "title": "Original Rows",
+          "type": "integer"
+        },
+        "method": {
+          "const": "systematic",
+          "default": "systematic",
+          "title": "Method",
+          "type": "string"
+        },
+        "stats": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ColumnStats"
+          },
+          "title": "Stats",
+          "type": "object"
+        }
+      },
+      "required": [
+        "original_rows",
+        "stats"
+      ],
+      "title": "DataSample",
+      "type": "object"
+    },
+    "Dataset": {
+      "additionalProperties": false,
+      "description": "Inline, columnar data. All columns have the same length.",
+      "properties": {
+        "columns": {
+          "additionalProperties": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Columns",
+          "type": "object"
+        },
+        "sample": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataSample"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "Dataset",
+      "type": "object"
+    },
+    "Effects": {
+      "additionalProperties": false,
+      "description": "Visual effects outside Vega-Lite's vocabulary. Kept because they mislead.",
+      "properties": {
+        "three_d": {
+          "default": false,
+          "title": "Three D",
+          "type": "boolean"
+        },
+        "tilt_degrees": {
+          "anyOf": [
+            {
+              "maximum": 90,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tilt Degrees"
+        }
+      },
+      "title": "Effects",
+      "type": "object"
+    },
+    "Encoding": {
+      "additionalProperties": false,
+      "description": "Unmodeled channels (tooltip, opacity, detail, ...) go in ``vl_passthrough``.",
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "y": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "theta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Encoding",
+      "type": "object"
+    },
+    "FieldEncoding": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/FieldType"
+        },
+        "aggregate": {
+          "anyOf": [
+            {
+              "enum": [
+                "sum",
+                "mean",
+                "median",
+                "count",
+                "min",
+                "max"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aggregate"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Axis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "field",
+        "type"
+      ],
+      "title": "FieldEncoding",
+      "type": "object"
+    },
+    "FieldProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ValueSource"
+        },
+        "confidence": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "FieldProvenance",
+      "type": "object"
+    },
+    "FieldType": {
+      "enum": [
+        "quantitative",
+        "temporal",
+        "ordinal",
+        "nominal"
+      ],
+      "title": "FieldType",
+      "type": "string"
+    },
+    "JsonValue": {},
+    "Layer": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "mark": {
+          "$ref": "#/$defs/Mark"
+        },
+        "encoding": {
+          "$ref": "#/$defs/Encoding"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "mark",
+        "encoding"
+      ],
+      "title": "Layer",
+      "type": "object"
+    },
+    "Mark": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "type": {
+          "$ref": "#/$defs/MarkType"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "inner_radius": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inner Radius"
+        },
+        "effects": {
+          "$ref": "#/$defs/Effects"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Mark",
+      "type": "object"
+    },
+    "MarkType": {
+      "enum": [
+        "bar",
+        "line",
+        "area",
+        "point",
+        "arc",
+        "rect"
+      ],
+      "title": "MarkType",
+      "type": "string"
+    },
+    "Monotonic": {
+      "description": "Order of values *as they appear in the rows* (non-null values only).",
+      "enum": [
+        "increasing",
+        "decreasing",
+        "constant",
+        "none"
+      ],
+      "title": "Monotonic",
+      "type": "string"
+    },
+    "NumericStats": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        },
+        "sum": {
+          "title": "Sum",
+          "type": "number"
+        },
+        "monotonic": {
+          "$ref": "#/$defs/Monotonic"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "sum",
+        "monotonic"
+      ],
+      "title": "NumericStats",
+      "type": "object"
+    },
+    "Resolve": {
+      "additionalProperties": false,
+      "description": "How layers share scales. A dual y-axis is ``y=\"independent\"``.",
+      "properties": {
+        "x": {
+          "default": "shared",
+          "enum": [
+            "shared",
+            "independent"
+          ],
+          "title": "X",
+          "type": "string"
+        },
+        "y": {
+          "default": "shared",
+          "enum": [
+            "shared",
+            "independent"
+          ],
+          "title": "Y",
+          "type": "string"
+        }
+      },
+      "title": "Resolve",
+      "type": "object"
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "domain": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain"
+        },
+        "categories": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Categories"
+        },
+        "zero": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Zero"
+        },
+        "reverse": {
+          "default": false,
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Range"
+        }
+      },
+      "title": "Scale",
+      "type": "object"
+    },
+    "ScaleType": {
+      "enum": [
+        "linear",
+        "log",
+        "sqrt",
+        "time",
+        "band",
+        "point"
+      ],
+      "title": "ScaleType",
+      "type": "string"
+    },
+    "Size": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "title": "Size",
+      "type": "object"
+    },
+    "SizeEncoding": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/FieldType"
+        },
+        "aggregate": {
+          "anyOf": [
+            {
+              "enum": [
+                "sum",
+                "mean",
+                "median",
+                "count",
+                "min",
+                "max"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aggregate"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Axis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mapping": {
+          "default": "area",
+          "enum": [
+            "area",
+            "radius",
+            "length"
+          ],
+          "title": "Mapping",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "type"
+      ],
+      "title": "SizeEncoding",
+      "type": "object"
+    },
+    "SourceKind": {
+      "enum": [
+        "vega-lite",
+        "matplotlib",
+        "plotly",
+        "image",
+        "recommender",
+        "manual"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    },
+    "SpecMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "provenance": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldProvenance"
+          },
+          "title": "Provenance",
+          "type": "object"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "SpecMeta",
+      "type": "object"
+    },
+    "TemporalStats": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "title": "Min",
+          "type": "string"
+        },
+        "max": {
+          "title": "Max",
+          "type": "string"
+        },
+        "min_ms": {
+          "title": "Min Ms",
+          "type": "number"
+        },
+        "max_ms": {
+          "title": "Max Ms",
+          "type": "number"
+        },
+        "min_gap_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Gap Ms"
+        },
+        "max_gap_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Gap Ms"
+        },
+        "monotonic": {
+          "$ref": "#/$defs/Monotonic"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "min_ms",
+        "max_ms",
+        "min_gap_ms",
+        "max_gap_ms",
+        "monotonic"
+      ],
+      "title": "TemporalStats",
+      "type": "object"
+    },
+    "ValueSource": {
+      "enum": [
+        "explicit",
+        "default",
+        "inferred",
+        "estimated",
+        "fixed"
+      ],
+      "title": "ValueSource",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "vl_passthrough": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Vl Passthrough",
+      "type": "object"
+    },
+    "spec_version": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Spec Version",
+      "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "data": {
+      "$ref": "#/$defs/Dataset"
+    },
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/Layer"
+      },
+      "minItems": 1,
+      "title": "Layers",
+      "type": "array"
+    },
+    "resolve": {
+      "$ref": "#/$defs/Resolve"
+    },
+    "size": {
+      "$ref": "#/$defs/Size"
+    },
+    "meta": {
+      "$ref": "#/$defs/SpecMeta"
+    },
+    "vl_unmodeled_layers": {
+      "default": [],
+      "items": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "type": "object"
+      },
+      "title": "Vl Unmodeled Layers",
+      "type": "array"
+    }
+  },
+  "required": [
+    "data",
+    "layers",
+    "size",
+    "meta"
+  ],
+  "title": "ChartSpec",
+  "type": "object"
+}
