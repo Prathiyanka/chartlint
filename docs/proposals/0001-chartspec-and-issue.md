@@ -39,7 +39,12 @@ Each adapter resolves its library's defaults, so `Scale.domain` is the domain th
 - **Rules read `dataset.stats`, never raw columns, for aggregate facts.** On unsampled data, `stats` is computed from the columns. On sampled data, it returns the stored full-data stats.
 - **Sampling is surfaced.** `Dataset.sampling_notice()` produces a `data-sampled` Notice, which the pipeline puts in `AnalysisReport.notices` for the API and UI to show.
 
-*Known limit, to revisit at the adapter step:* stats are per **raw column**. For aggregated encodings, such as bars showing `sum(sales)` by region, the adapter should aggregate the full data **before** building the Dataset, so the bars' own values are what get stats.
+**Aggregation [Decided 2026-11-27]:** the Dataset holds the values that are actually drawn.
+
+- When an encoding aggregates, for example `sum(sales)` per region, the **adapter aggregates the full data before sampling**.
+- It stores one row per drawn mark, in a column named after the aggregate, for example `sum_sales`. It sets that encoding's `aggregate` back to `None`, so nothing is aggregated twice, and keeps a readable axis title such as "Sum of sales".
+- Rules judge drawn values. `stats["sum_sales"]` describes the bars themselves.
+- Stats for the raw, pre-aggregation columns may be added later as extra context, as an optional `Dataset.source_stats`. Rules must not rely on them to judge what is drawn.
 
 ### D4. Unknown means `None`, and provenance is a separate sparse map **[Amended]**
 - A `None` field means unknown. Rules that need it skip the check rather than guess.
