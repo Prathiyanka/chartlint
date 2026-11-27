@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+
+import { changeLabel, formatValue } from '@/lib/format'
+import { truncatedIssue } from '@/test/fixtures'
+
+import { IssueList } from './issue-list'
+
+describe('changeLabel', () => {
+  it.each([
+    ['/layers/0/encoding/y/scale/domain', 'y-axis range'],
+    ['/layers/1/encoding/x/scale/zero', 'x-axis includes zero'],
+    ['/title', '/title'],
+  ])('%s → %s', (path, label) => {
+    expect(changeLabel(path)).toBe(label)
+  })
+})
+
+describe('formatValue', () => {
+  it.each([
+    [[0, 110], '0 – 110'],
+    [null, 'unset'],
+    [true, 'true'],
+    ['x', 'x'],
+    [{ a: 1 }, '{"a":1}'],
+  ])('%j → %s', (value, text) => {
+    expect(formatValue(value)).toBe(text)
+  })
+})
+
+describe('IssueList', () => {
+  it('shows confidence only when it is below 100%', () => {
+    const { rerender } = render(<IssueList issues={[truncatedIssue]} fixes={[]} />)
+    expect(screen.queryByText(/Confidence/)).not.toBeInTheDocument()
+    rerender(<IssueList issues={[{ ...truncatedIssue, confidence: 0.6 }]} fixes={[]} />)
+    expect(screen.getByText('Confidence 60%')).toBeInTheDocument()
+  })
+
+  it('renders unfixed issues without a fix panel', () => {
+    render(<IssueList issues={[truncatedIssue]} fixes={[]} />)
+    expect(screen.queryByText(/Fixed:/)).not.toBeInTheDocument()
+  })
+})

@@ -1,8 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { honestResponse, misleadingResponse } from '@/test/fixtures'
 
 import App from './App'
+
+// jsdom can't render Vega, so a stub records what would have been embedded.
+const embed = vi.hoisted(() => vi.fn(() => Promise.resolve({ finalize: vi.fn() })))
+vi.mock('vega-embed', () => ({ default: embed }))
 
 function mockSystemTheme(dark: boolean): void {
   vi.stubGlobal(
@@ -16,13 +22,35 @@ function mockSystemTheme(dark: boolean): void {
   )
 }
 
-describe('App shell', () => {
-  beforeEach(() => {
-    localStorage.clear()
-    document.documentElement.classList.remove('dark')
-    mockSystemTheme(false)
-  })
+function mockFetch(status: number, body: unknown): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
 
+function editorText(): string {
+  return screen.getByLabelText<HTMLTextAreaElement>('Vega-Lite JSON').value
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  document.documentElement.classList.remove('dark')
+  mockSystemTheme(false)
+  embed.mockClear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('App shell', () => {
   it('renders the product headline', () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/honest version/i)
@@ -40,5 +68,82 @@ describe('App shell', () => {
     mockSystemTheme(true)
     render(<App />)
     expect(document.documentElement).toHaveClass('dark')
+  })
+})
+
+describe('Analysis', () => {
+  it('starts with an example spec loaded', () => {
+    render(<App />)
+    expect(editorText()).toContain('"mark": "bar"')
+  })
+
+  it('posts the spec and shows issues, score, fix, and both charts', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const issues = await screen.findByRole('list', { name: 'Issues' })
+    expect(within(issues).getByText("Bar chart y-axis doesn't start at zero")).toBeInTheDocument()
+    expect(within(issues).getByText('high')).toBeInTheDocument()
+    expect(screen.getByLabelText('Misleadingness score 92 out of 100')).toBeInTheDocument()
+    expect(screen.getByText('Fixed: Start the y-axis at 0')).toBeInTheDocument()
+    expect(screen.getByText('y-axis range')).toBeInTheDocument()
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/analyze')
+    expect(JSON.parse(init.body as string)).toMatchObject({ vega_lite: { mark: 'bar' } })
+
+    expect(screen.getByRole('img', { name: 'Original chart' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Corrected chart' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(embed).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('shows an honest result with nothing to fix', async () => {
+    mockFetch(200, honestResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing to fix.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Corrected chart' })).not.toBeInTheDocument()
+  })
+
+  it('reports invalid JSON without calling the API', async () => {
+    const fetchMock = mockFetch(200, honestResponse)
+    render(<App />)
+    const input = screen.getByLabelText('Vega-Lite JSON')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'not json')
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Invalid JSON/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows API errors with their input path', async () => {
+    mockFetch(422, {
+      detail: { code: 'unsupported', message: "'bin' isn't supported yet", path: 'encoding.x.bin' },
+    })
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("'bin' isn't supported yet")
+    expect(alert).toHaveTextContent('at encoding.x.bin')
+  })
+
+  it('explains when the API is unreachable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach the ChartLint API/)
+  })
+
+  it('loads another example into the editor', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Aggregated, zero: false' }))
+    expect(editorText()).toContain('"aggregate": "sum"')
   })
 })

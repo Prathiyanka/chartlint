@@ -11,12 +11,17 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    // The Vega runtime (~830 kB) is lazy-loaded by VegaChart in its own chunk; the entry
+    // chunk stays ~270 kB. Raise the warning limit so only real regressions are flagged.
+    chunkSizeWarningLimit: 900,
+  },
   server: {
     port: 5173,
     proxy: {
       // Forward API calls to the FastAPI dev server (uv run uvicorn chartlint_api.main:app)
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: process.env.CHARTLINT_API_URL ?? 'http://127.0.0.1:8000',
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
