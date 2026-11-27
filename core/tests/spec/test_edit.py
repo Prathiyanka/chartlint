@@ -138,6 +138,6 @@ def test_fixed_specs_never_have_dangling_provenance(
 
 
 def test_dropping_a_dual_axis_layers_y_is_rejected(dual_axis_spec: ChartSpec) -> None:
-    # Removing y from one layer leaves resolve.y='independent' with a single y layer.
-    with pytest.raises(ValidationError, match="at least 2 layers"):
+    # A line layer can't lose y; the required-channel check rejects it first.
+    with pytest.raises(ValidationError, match=r"line mark requires channels \['y'\]"):
         replace_at(dual_axis_spec, "/layers/1/encoding/y", None)
