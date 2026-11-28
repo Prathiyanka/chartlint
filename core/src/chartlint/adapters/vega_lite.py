@@ -12,7 +12,8 @@
 
 **Unsupported input raises AdapterError rather than being silently misread.** That
 includes transforms, bins, time units, facets and concat, data URLs, ranged channels
-(x2/y2), and stacked bars. Layers with unmodeled marks (e.g. ``text``) are kept for
+(x2/y2), and stacked bars. Coloring bars by the category axis's own field isn't
+stacking, and neither is ``stack: true`` on a pie's theta, so both are accepted. Layers with unmodeled marks (e.g. ``text``) are kept for
 rendering only, with a notice. Other unmodeled properties travel in ``vl_passthrough``.
 
 **Effective values (D2).** When no domain is given, the adapter computes the one Vega-Lite
@@ -194,6 +195,23 @@ def _infer_type(values: Sequence[Scalar]) -> FieldType:
     return FieldType.NOMINAL
 
 
+def _stacks(fields: Mapping[str, FieldEncoding]) -> bool:
+    """Whether Vega-Lite would stack these bars or areas by color.
+
+    Coloring by the category axis's own field gives each bar exactly one segment, so
+    nothing stacks. That's a common style, and it's how the pie-chart fix draws bars.
+    """
+    color = fields.get("color")
+    if color is None:
+        return False
+    return not any(
+        (axis := fields.get(channel)) is not None
+        and axis.field == color.field
+        and axis.type in (FieldType.NOMINAL, FieldType.ORDINAL)
+        for channel in _POSITIONAL
+    )
+
+
 class _LayerBuilder:
     """Builds one Layer, collecting provenance entries and notices along the way."""
 
@@ -241,7 +259,7 @@ class _LayerBuilder:
         for channel in _CHANNELS:
             if channel in rest:
                 fields[channel] = self.field(channel, _as_dict(rest.pop(channel), path), mark)
-        if mark.type in (MarkType.BAR, MarkType.AREA) and "color" in fields:
+        if mark.type in (MarkType.BAR, MarkType.AREA) and _stacks(fields):
             stack = (
                 raw.get("y", {}).get("stack", "zero") if isinstance(raw.get("y"), dict) else "zero"
             )
@@ -295,6 +313,8 @@ class _LayerBuilder:
 
         if categories is not None:
             scale = scale.model_copy(update={"categories": categories})
+        if channel == "theta" and rest.get("stack") in (True, "zero"):
+            del rest["stack"]  # how every pie is drawn, and Vega-Lite's default for arcs
         if "stack" in rest and rest["stack"] is not None and rest["stack"] is not False:
             raise _err("unsupported", "stacking isn't supported yet", f"{path}.stack")
         return FieldEncoding(

@@ -250,6 +250,15 @@ def _with(path: str, value: Any) -> dict[str, Any]:
     return vl
 
 
+def _stacked() -> dict[str, Any]:
+    """Bars colored by a second category, which Vega-Lite stacks."""
+    vl = bar()
+    for row, region in zip(vl["data"]["values"], ("N", "S", "N"), strict=True):
+        row["region"] = region
+    vl["encoding"]["color"] = {"field": "region", "type": "nominal"}
+    return vl
+
+
 @pytest.mark.parametrize(
     ("vl", "match"),
     [
@@ -265,7 +274,7 @@ def _with(path: str, value: Any) -> dict[str, Any]:
         pytest.param(_with("encoding.y.field", "a.b"), "nested field", id="nested-field"),
         pytest.param(_with("encoding.y.scale", None), "scale: null", id="null-scale"),
         pytest.param(_with("encoding.y.scale.type", "symlog"), "symlog", id="scale-type"),
-        pytest.param(_with("encoding.color", {"field": "q"}), "stacked", id="stacked-bars"),
+        pytest.param(_stacked(), "stacked", id="stacked-bars"),
         pytest.param(bar(mark="text"), "no supported marks", id="unsupported-mark"),
         pytest.param(bar(width="container"), "width", id="container-width"),
         pytest.param(
@@ -279,8 +288,13 @@ def test_unsupported_input_raises_clear_errors(vl: Any, match: str) -> None:
 
 
 def test_unstacked_colored_bars_are_allowed() -> None:
-    vl = _with("encoding.color", {"field": "q"})
+    vl = _stacked()
     vl["encoding"]["y"]["stack"] = None
+    assert parse_vega_lite(vl).spec.layers[0].encoding.color is not None
+
+
+def test_coloring_by_the_category_field_is_not_stacking() -> None:
+    vl = _with("encoding.color", {"field": "q", "type": "nominal"})
     assert parse_vega_lite(vl).spec.layers[0].encoding.color is not None
 
 
@@ -357,3 +371,28 @@ def test_compile_is_idempotent_and_json_serializable(vl: dict[str, Any]) -> None
     twice = to_vega_lite(parse_vega_lite(once).spec)
     assert once == twice
     json.dumps(once)
+
+
+@pytest.mark.parametrize("stack", [True, "zero"])
+def test_pie_theta_may_say_it_is_stacked(stack: object) -> None:
+    vl = {
+        "data": {"values": [{"p": "A", "s": 45}, {"p": "B", "s": 55}]},
+        "mark": "arc",
+        "encoding": {
+            "theta": {"field": "s", "type": "quantitative", "stack": stack},
+            "color": {"field": "p", "type": "nominal"},
+        },
+    }
+    theta = parse_vega_lite(vl).spec.layers[0].encoding.theta
+    assert theta is not None
+    assert "stack" not in theta.vl_passthrough
+
+
+def test_pie_theta_cannot_be_normalized() -> None:
+    vl = {
+        "data": {"values": [{"p": "A", "s": 45}]},
+        "mark": "arc",
+        "encoding": {"theta": {"field": "s", "type": "quantitative", "stack": "normalize"}},
+    }
+    with pytest.raises(AdapterError, match="stacking"):
+        parse_vega_lite(vl)
