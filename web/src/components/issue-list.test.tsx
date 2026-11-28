@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { changeLabel, formatValue } from '@/lib/format'
+import { changeLabel, changeRows, formatValue } from '@/lib/format'
 import { truncatedIssue } from '@/test/fixtures'
 
 import { IssueList } from './issue-list'
@@ -23,7 +23,8 @@ describe('formatValue', () => {
     [null, 'unset'],
     [true, 'true'],
     ['x', 'x'],
-    [{ a: 1 }, '{"a":1}'],
+    [{ a: 1 }, '{…}'],
+    [[1, 2, 3, 4, 5], '5 items'],
   ])('%j → %s', (value, text) => {
     expect(formatValue(value)).toBe(text)
   })
@@ -87,5 +88,46 @@ describe('IssueList selection', () => {
   it('renders plain titles when selection is off', () => {
     render(<IssueList issues={[truncatedIssue]} fixes={[]} />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('changeRows', () => {
+  it('expands a replaced axis into the fields that changed', () => {
+    const before = { vl_passthrough: {}, title: 'Year', labels: true }
+    const after = { vl_passthrough: { format: 'd' }, title: 'Year', labels: true }
+    expect(changeRows({ path: '/layers/0/encoding/x/axis', before, after })).toEqual([
+      {
+        path: '/layers/0/encoding/x/axis/format',
+        label: 'x-axis number format',
+        before: 'unset',
+        after: 'd',
+      },
+    ])
+  })
+
+  it('summarizes replaced data and layers', () => {
+    const data = (rows: number) => ({ columns: { a: Array(rows).fill(1), b: Array(rows).fill(2) } })
+    expect(changeRows({ path: '/data', before: data(3), after: data(6) })[0]).toMatchObject({
+      label: 'data',
+      before: '3 rows × 2 columns',
+      after: '6 rows × 2 columns',
+    })
+    expect(changeRows({ path: '/layers', before: [{}, {}], after: [{}] })[0]).toMatchObject({
+      before: '2 layers',
+      after: '1 layer',
+    })
+  })
+
+  it('keeps simple changes as one row', () => {
+    expect(
+      changeRows({ path: '/layers/0/encoding/size/mapping', before: 'radius', after: 'area' }),
+    ).toEqual([
+      {
+        path: '/layers/0/encoding/size/mapping',
+        label: 'marker size scales with',
+        before: 'radius',
+        after: 'area',
+      },
+    ])
   })
 })

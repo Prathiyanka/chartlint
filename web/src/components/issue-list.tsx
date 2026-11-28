@@ -1,13 +1,7 @@
 import { ArrowRight, CircleAlert, CircleCheck, Crosshair, Wrench } from 'lucide-react'
 
-import type {
-  AppliedFix,
-  Change,
-  Issue,
-  Severity,
-  UnfixedIssue,
-} from '@/generated/analyze-response'
-import { changeLabel, formatValue } from '@/lib/format'
+import type { AppliedFix, Issue, Severity, UnfixedIssue } from '@/generated/analyze-response'
+import { type ChangeRow as Row, changeRows } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const SEVERITY_STYLES: Record<Severity, string> = {
@@ -30,13 +24,15 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
   )
 }
 
-function ChangeRow({ change }: { change: Change }) {
+function ChangeRow({ row }: { row: Row }) {
   return (
     <li className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      <span className="text-foreground">{changeLabel(change.path)}</span>
-      <span className="font-mono">{formatValue(change.before)}</span>
+      <span className="text-foreground" title={row.path}>
+        {row.label}
+      </span>
+      <span className="font-mono">{row.before}</span>
       <ArrowRight className="size-3" aria-label="changed to" />
-      <span className="font-mono text-foreground">{formatValue(change.after)}</span>
+      <span className="font-mono text-foreground">{row.after}</span>
     </li>
   )
 }
@@ -121,8 +117,8 @@ export function IssueList({
                   Fixed: {fix.description}
                 </p>
                 <ul className="mt-1.5 space-y-1">
-                  {fix.changes.map((change) => (
-                    <ChangeRow key={change.path} change={change} />
+                  {fix.changes.flatMap(changeRows).map((row) => (
+                    <ChangeRow key={row.path} row={row} />
                   ))}
                 </ul>
               </div>
