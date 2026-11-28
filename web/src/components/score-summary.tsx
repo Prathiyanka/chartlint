@@ -41,8 +41,7 @@ export function ScoreSummary({ score, issues, baseline }: ScoreSummaryProps) {
                 : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
             )}
           >
-            {delta > 0 ? '+' : '−'}
-            {Math.abs(delta)} vs. original {before}
+            Score {points} (was {before})
           </span>
         )}
       </div>

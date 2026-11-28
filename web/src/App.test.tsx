@@ -248,7 +248,7 @@ describe('What-if', () => {
       vega_lite: { layer: [{ encoding: { y: { scale: { domain: [0, 110] } } } }] },
       settings: {},
     })
-    expect(screen.getByText('−92 vs. original 92')).toBeInTheDocument()
+    expect(screen.getByText('Score 0 (was 92)')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(await screen.findByLabelText('Misleadingness score 92 out of 100')).toBeInTheDocument()
