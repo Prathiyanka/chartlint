@@ -99,7 +99,7 @@ npm run check
 4. ✅ Fixers: every rule has one. The pie fixer declines (`NotFixable`) without a category field or when there are extra label layers.
 5. 🟡 Adapters: a minimal Vega-Lite subset is done (see the `chartlint/adapters/vega_lite.py` docstring), including pie `stack: true` and `pow`/exponent-2 size scales (read as radius mapping). The matplotlib AST adapter comes after.
 6. 🟡 API: `POST /analyze` (Vega-Lite only so far, with per-rule `settings` overrides) and `GET /rules` (with each setting's kind, default, bounds and description) are done.
-7. 🟡 Web UI: the basic paste, analyze, side-by-side and issue-list flow is done, and unfixed issues show their reason. **Next, once the user OKs it after the rules summary:** the draggable comparison slider, region highlights, what-if controls with a live score, and the polish pass.
+7. ✅ Web UI: an example gallery (`web/src/examples/gallery.json`, which `api/tests/test_gallery.py` checks), a comparison slider (a range input, so it's keyboard accessible), issue highlighting (`web/src/lib/regions.ts`, placed with the Vega view's scales), live what-if controls (`web/src/lib/what-if.ts` edits the API's normalized `original_vega_lite`, and rule controls are generated from `GET /rules`, debounced at 350 ms), dark mode, and phone layout.
 8. Fixtures and tests, written alongside steps 3 to 5.
 
 **Stage 2+** (do NOT build yet, only keep the interfaces ready): a synthetic misleading-chart dataset with a classifier, the image adapter, the recommender, a GitHub Action, and an npm component library.

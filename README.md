@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: early development (Stage 1).** Paste Vega-Lite, then get verdicts from 9 rules, a misleadingness score, automatic fixes, and the original and corrected charts side by side. The comparison slider and issue highlighting are next. See the [roadmap](#roadmap).
+> **Status: Stage 1 complete for Vega-Lite input.** Pick one of 12 gallery charts, or paste your own Vega-Lite. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. The matplotlib adapter is next. See the [roadmap](#roadmap).
 
 ## What it catches
 | Rule id | Catches | Why it misleads | Automatic fix |
@@ -78,7 +78,9 @@ npm run check    # ruff, mypy, pytest, eslint, prettier, tsc, vitest, build
 
 ## Example
 
-Open http://localhost:5173, pick **Truncated bars**, and press **Analyze**. Or call the API directly:
+Open http://localhost:5173 and click **Revenue grew 7%** in the gallery. Drag the divider to compare the charts. Click the issue to see the axis outlined on the original, and the hidden 0–100 band shaded on the corrected chart. Then drag **Y-axis starts at** in *What if…* back toward 100, and watch the score climb.
+
+Or call the API directly:
 
 ```bash
 $ curl -s -X POST http://127.0.0.1:8000/analyze -H "Content-Type: application/json" -d '{
@@ -133,7 +135,7 @@ The response, trimmed:
 4. Fixer ✅, for the rules that exist. A fixer can decline, and the report then says why the issue wasn't fixed
 5. Vega-Lite adapter (minimal) ✅, then matplotlib
 6. API ✅
-7. Web UI (basic) ✅, with the slider, highlights and what-if controls to come
+7. Web UI ✅: an example gallery (one chart per rule, plus multi-issue charts), a comparison slider, issue highlighting, live what-if controls (y-axis start, chart type, and every rule threshold, generated from `GET /rules`), and dark mode
 8. Fixtures and tests throughout
 
 **Stage 2+:**
@@ -157,6 +159,10 @@ The response, trimmed:
   - **Thresholds are data, not code.** Each rule declares a typed settings model, so tests and future what-if controls can move a threshold without editing the rule.
   - **Fixers can't bypass validation.** A fixer never returns a spec. It receives an editor whose only write method goes through the validated, provenance-aware edit path.
   - **The rendered original matches what the author saw.** The Vega-Lite compiler emits only authored values, so Vega-Lite recomputes defaults like "nice" axis rounding itself. The corrected chart emits the fixed values exactly.
+  - **The UI's controls come from the rules themselves.** Each threshold is a Pydantic field with bounds and a description. `GET /rules` describes them, and the what-if panel builds a slider for each one, so a new rule setting shows up in the UI with no frontend change. A test makes sure every setting can become a control.
+  - **Highlights are placed with the chart's own scales.** An issue says *what* is wrong in data terms ("the 0–95 band on y"). The UI asks the rendered Vega view where that band is in pixels, so it can't drift from the drawing. A region a chart doesn't draw, like the band hidden by a truncated axis, is simply skipped. So one selection outlines the axis on the original and shades the recovered band on the corrected chart.
+  - **Dual axes are fixed by indexing, not by zooming out.** Each series is divided by its first value and drawn on one shared axis, so a 1% change looks the same in both. When indexing would mislead (a first value of zero, or a series that crosses zero), the fixer falls back to starting both axes at zero and says why.
+  - **The gallery is tested by the backend.** The examples live in a JSON file that the UI imports and an API test reads. Each one must trigger exactly the rules it claims, and its correction must come back clean.
   - **Types are generated from the backend, not written by hand.** Pydantic exports JSON Schemas, json-schema-to-typescript turns them into the frontend's types, and CI fails on drift.
   - **Provenance can't dangle.** Every spec edit goes through one function, which re-validates the spec and rewrites provenance for the changed path. A validator rejects provenance that points at nothing.
 - *(More to come as the project grows.)*
