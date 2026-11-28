@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from chartlint.analysis import SettingInfo
 from chartlint.spec import DEFAULT_MAX_ROWS, AnalysisReport
 
 MAX_ROWS_LIMIT = 50_000
@@ -20,6 +21,13 @@ class AnalyzeRequest(BaseModel):
         ge=2,
         le=MAX_ROWS_LIMIT,
         description="Row cap for rendering. Analysis always uses the full data.",
+    )
+    settings: dict[str, dict[str, JsonValue]] = Field(
+        default_factory=dict,
+        description=(
+            "Per-rule setting overrides, keyed by rule id, then setting name (see GET "
+            "/rules). Unknown rules or settings, or invalid values, are rejected."
+        ),
     )
 
 
@@ -42,6 +50,9 @@ class RuleSummary(_Response):
     title: str
     rationale: str
     fixable: bool
+    settings: list[SettingInfo] = Field(
+        description="The rule's thresholds, with defaults and bounds, for generating controls."
+    )
 
 
 class ErrorDetail(_Response):

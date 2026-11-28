@@ -13,4 +13,12 @@ export interface AnalyzeRequest {
    * Row cap for rendering. Analysis always uses the full data.
    */
   max_rows?: number
+  /**
+   * Per-rule setting overrides, keyed by rule id, then setting name (see GET /rules). Unknown rules or settings, or invalid values, are rejected.
+   */
+  settings?: {
+    [k: string]: {
+      [k: string]: JsonValue
+    }
+  }
 }

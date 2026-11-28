@@ -20,6 +20,17 @@
       "minimum": 2,
       "title": "Max Rows",
       "type": "integer"
+    },
+    "settings": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "type": "object"
+      },
+      "description": "Per-rule setting overrides, keyed by rule id, then setting name (see GET /rules). Unknown rules or settings, or invalid values, are rejected.",
+      "title": "Settings",
+      "type": "object"
     }
   },
   "required": [

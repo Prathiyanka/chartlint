@@ -32,7 +32,7 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 
 ### Adding a rule (the whole recipe)
 1. Create `core/src/chartlint/rules/<snake_name>.py` with `check` and optional `fix` functions, and a module-level `RULE = Rule(...)`. That's it: `discover_rules()` picks it up. `_`-prefixed modules are helpers and are skipped.
-   - **Thresholds never get hard-coded.** Put them in a `class <Name>Settings(RuleSettings)` in the same module and pass `defaults=<Name>Settings()`. Rules with no thresholds use `NoSettings`.
+   - **Thresholds never get hard-coded.** Put them in a `class <Name>Settings(RuleSettings)` in the same module and pass `defaults=<Name>Settings()`. Rules with no thresholds use `NoSettings`. Every field needs `Field(description=...)`, and numeric fields need both bounds (`ge`/`gt` and `le`/`lt`), because `GET /rules` turns them into UI controls.
 2. Issue ids use `issue_id(rule_id, layer, channel)`. Set `strength` (0 to 1, continuous) and `confidence` (from `spec.confidence_of`). Put structured numbers in `evidence`, including `"layer"` so the fixer can find its target.
 3. The fixer recomputes from `editor.spec` (don't trust stale evidence numbers) and writes only via `editor.set(pointer, value)` (or `editor.set_many({...})` when edits are only valid together). When it can't fix an instance, it returns `NotFixable("reason the user will read")`. It never returns `None`.
 4. Tests go in `core/tests/rules/test_<snake_name>.py` and cover misleading cases, honest cases, edge cases, strength behavior, settings overrides, purity, and a fix-then-reanalyze round-trip (`chartlint.testing.assert_round_trip`). `core/src/chartlint/rules/truncated_y_axis.py` is the reference.
@@ -98,7 +98,7 @@ npm run check
 3. ✅ Rule engine: the interfaces (approved 2026-11-27), discovery, engine, per-rule settings and the bounded, conflict-checked pipeline, plus 9 rules: `truncated-y-axis`, `truncated-x-axis`, `inverted-axis`, `missing-axis-labels`, `extreme-aspect-ratio`, `pie-chart`, `uneven-time-intervals`, `dual-axis-mismatch`, `area-encoding`. Shared truncation logic is in `rules/_truncation.py`. **3D effects are deferred to the image adapter (Stage 2)**, because Vega-Lite can't express them.
 4. ✅ Fixers: every rule has one. The pie fixer declines (`NotFixable`) without a category field or when there are extra label layers.
 5. 🟡 Adapters: a minimal Vega-Lite subset is done (see the `chartlint/adapters/vega_lite.py` docstring), including pie `stack: true` and `pow`/exponent-2 size scales (read as radius mapping). The matplotlib AST adapter comes after.
-6. 🟡 API: `POST /analyze` (Vega-Lite only so far) and `GET /rules` are done.
+6. 🟡 API: `POST /analyze` (Vega-Lite only so far, with per-rule `settings` overrides) and `GET /rules` (with each setting's kind, default, bounds and description) are done.
 7. 🟡 Web UI: the basic paste, analyze, side-by-side and issue-list flow is done, and unfixed issues show their reason. **Next, once the user OKs it after the rules summary:** the draggable comparison slider, region highlights, what-if controls with a live score, and the polish pass.
 8. Fixtures and tests, written alongside steps 3 to 5.
 

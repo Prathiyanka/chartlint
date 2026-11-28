@@ -1,5 +1,85 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "JsonValue": {},
+    "SettingInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "number",
+            "integer",
+            "boolean",
+            "string-list"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "default": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "exclusive_minimum": {
+          "default": false,
+          "title": "Exclusive Minimum",
+          "type": "boolean"
+        },
+        "exclusive_maximum": {
+          "default": false,
+          "title": "Exclusive Maximum",
+          "type": "boolean"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "kind",
+        "default",
+        "minimum",
+        "maximum",
+        "exclusive_minimum",
+        "exclusive_maximum",
+        "description"
+      ],
+      "title": "SettingInfo",
+      "type": "object"
+    }
+  },
   "properties": {
     "id": {
       "title": "Id",
@@ -16,13 +96,22 @@
     "fixable": {
       "title": "Fixable",
       "type": "boolean"
+    },
+    "settings": {
+      "description": "The rule's thresholds, with defaults and bounds, for generating controls.",
+      "items": {
+        "$ref": "#/$defs/SettingInfo"
+      },
+      "title": "Settings",
+      "type": "array"
     }
   },
   "required": [
     "id",
     "title",
     "rationale",
-    "fixable"
+    "fixable",
+    "settings"
   ],
   "title": "RuleSummary",
   "type": "object"

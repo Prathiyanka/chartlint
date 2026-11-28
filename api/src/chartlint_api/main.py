@@ -9,11 +9,11 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 import chartlint
 from chartlint.adapters import AdapterError, parse_vega_lite, to_vega_lite
-from chartlint.analysis import RuleEngine, RuleError, run_pipeline
+from chartlint.analysis import RuleEngine, RuleError, describe_settings, run_pipeline
 from chartlint_api.models import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -62,7 +62,13 @@ def create_app(engine: RuleEngine | None = None) -> FastAPI:
     @app.get("/rules", response_model=list[RuleSummary])
     def list_rules() -> list[RuleSummary]:
         return [
-            RuleSummary(id=r.id, title=r.title, rationale=r.rationale, fixable=r.fixable)
+            RuleSummary(
+                id=r.id,
+                title=r.title,
+                rationale=r.rationale,
+                fixable=r.fixable,
+                settings=list(describe_settings(r.settings_type)),
+            )
             for r in rules.rules
         ]
 
@@ -76,8 +82,18 @@ def create_app(engine: RuleEngine | None = None) -> FastAPI:
             parsed = parse_vega_lite(request.vega_lite, max_rows=request.max_rows)
         except AdapterError as exc:
             return _error(422, exc.code, exc.message, exc.path)
+        engine = rules
+        for rule_id, override in request.settings.items():
+            try:
+                engine = engine.with_settings({rule_id: override})
+            except ValidationError as exc:
+                first = exc.errors()[0]
+                loc = ".".join(str(p) for p in (rule_id, *first["loc"]))
+                return _error(422, "invalid", str(first["msg"]), f"settings.{loc}")
+            except ValueError as exc:
+                return _error(422, "invalid", str(exc), f"settings.{rule_id}")
         try:
-            report = run_pipeline(parsed.spec, engine=rules, notices=parsed.notices)
+            report = run_pipeline(parsed.spec, engine=engine, notices=parsed.notices)
         except RuleError as exc:
             return _error(500, "rule-error", str(exc))
         return AnalyzeResponse(
