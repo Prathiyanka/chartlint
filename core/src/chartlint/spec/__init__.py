@@ -31,6 +31,7 @@ from chartlint.spec.data import (
     NumericStats,
     Scalar,
     TemporalStats,
+    parse_iso_ms,
 )
 from chartlint.spec.edit import Change, replace_at
 from chartlint.spec.issue import (
@@ -99,6 +100,7 @@ __all__ = [
     "UnfixedIssue",
     "UnfixedReason",
     "ValueSource",
+    "parse_iso_ms",
     "replace_at",
     "score_issues",
     "severity_for",

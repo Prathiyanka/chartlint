@@ -72,7 +72,8 @@ def _monotonic(values: Sequence[float]) -> Monotonic:
     return Monotonic.NONE
 
 
-def _parse_iso_ms(value: str) -> float | None:
+def parse_iso_ms(value: str) -> float | None:
+    """Epoch milliseconds for an ISO-8601 date or datetime (naive is UTC), else None."""
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
@@ -100,7 +101,7 @@ def _temporal_stats(values: Sequence[Scalar]) -> TemporalStats | None:
     parsed: list[tuple[float, str]] = []
     for v in values:
         assert isinstance(v, str)
-        ms = _parse_iso_ms(v)
+        ms = parse_iso_ms(v)
         if ms is None:
             return None
         parsed.append((ms, v))
