@@ -9,7 +9,7 @@
 
 ## Live demo
 
-**[chartlint.example.com](https://chartlint.example.com)** *(placeholder: the link goes live after deployment, see [docs/DEPLOY.md](docs/DEPLOY.md))*. The API runs on a free plan that sleeps when idle, so the first analysis can take up to a minute while it wakes. The app tells you when that's happening.
+**[chartlint.vercel.app](https://chartlint.vercel.app)** (web app on Vercel; API at [chartlint-api.onrender.com](https://chartlint-api.onrender.com/health) on Render). The API runs on a free plan that sleeps when idle, so the first analysis can take up to a minute while it wakes. The app tells you when that's happening.
 
 ![Demo: a gallery chart is analyzed, the comparison divider is dragged across, and clicking the issue highlights the truncated axis and the hidden 0 to 100 band](docs/images/chartlint-demo.gif)
 

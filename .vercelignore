@@ -1,0 +1,15 @@
+# The Vercel build needs only the npm workspace (root package files + web/).
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+node_modules
+web/node_modules
+web/dist
+core
+api
+schemas
+docs
+*.lock
+!package-lock.json
