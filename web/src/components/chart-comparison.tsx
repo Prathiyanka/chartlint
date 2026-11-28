@@ -157,8 +157,10 @@ function SliderView({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex justify-between">
+    // The frame shrinks to the charts' width, so the divider's percentage is a share of
+    // the chart rather than of the card (a narrow chart would otherwise hide behind 50%).
+    <div className="mx-auto w-fit max-w-full space-y-2">
+      <div className="flex justify-between gap-6">
         <PaneLabel>Original</PaneLabel>
         <PaneLabel>Corrected</PaneLabel>
       </div>

@@ -6,6 +6,8 @@
     "rules": ["truncated-y-axis"],
     "spec": {
       "title": "Revenue grew 7% this year",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -51,6 +53,8 @@
     "rules": ["truncated-x-axis"],
     "spec": {
       "title": "Satisfaction by team",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -96,6 +100,8 @@
     "rules": ["inverted-axis"],
     "spec": {
       "title": "Workplace incidents",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -145,6 +151,8 @@
     "rules": ["missing-axis-labels"],
     "spec": {
       "title": "Downloads by platform",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -262,6 +270,8 @@
     "rules": ["pie-chart"],
     "spec": {
       "title": "Traffic by source",
+      "width": 300,
+      "height": 300,
       "data": {
         "values": [
           {
@@ -378,6 +388,8 @@
     "rules": ["dual-axis-mismatch"],
     "spec": {
       "title": "Ad spend vs. revenue",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -474,6 +486,8 @@
     "rules": ["area-encoding"],
     "spec": {
       "title": "City population",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -527,6 +541,8 @@
     "rules": ["truncated-y-axis", "missing-axis-labels"],
     "spec": {
       "title": "Uptime by region",
+      "width": 480,
+      "height": 280,
       "data": {
         "values": [
           {
@@ -626,6 +642,8 @@
     "rules": ["pie-chart"],
     "spec": {
       "title": "Which features do you use?",
+      "width": 300,
+      "height": 300,
       "data": {
         "values": [
           {
