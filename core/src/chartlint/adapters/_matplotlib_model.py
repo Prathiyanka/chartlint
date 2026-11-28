@@ -374,6 +374,8 @@ def build_spec(
 
     width = chart.figsize[0] * DPI * primary.plot_fraction[0]
     height = chart.figsize[1] * DPI * primary.plot_fraction[1]
+    if any(s.kind == "pie" for s in series):  # pie() sets aspect="equal": a square box
+        width = height = min(width, height)
     if not chart.figsize_explicit:
         provenance["/size/width"] = FieldProvenance(source=ValueSource.DEFAULT)
         provenance["/size/height"] = FieldProvenance(source=ValueSource.DEFAULT)
