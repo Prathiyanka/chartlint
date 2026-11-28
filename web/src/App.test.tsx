@@ -74,7 +74,7 @@ describe('App shell', () => {
 describe('Analysis', () => {
   it('starts with an example spec loaded', () => {
     render(<App />)
-    expect(editorText()).toContain('"mark": "bar"')
+    expect(editorText()).toContain('"title": "Revenue grew 7% this year"')
   })
 
   it('posts the spec and shows issues, score, fix, and both charts', async () => {
@@ -91,7 +91,7 @@ describe('Analysis', () => {
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/analyze')
-    expect(JSON.parse(init.body as string)).toMatchObject({ vega_lite: { mark: 'bar' } })
+    expect(JSON.parse(init.body as string)).toMatchObject({ vega_lite: { mark: { type: 'bar' } } })
 
     expect(screen.getByRole('img', { name: 'Original chart' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Corrected chart' })).toBeInTheDocument()
@@ -237,7 +237,7 @@ describe('What-if', () => {
     const fetchMock = routeFetch()
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
-    const slider = await screen.findByRole('slider', { name: 'Y-axis starts at' })
+    const slider = await screen.findByRole('slider', { name: /^Y-axis starts at/ })
     fireEvent.change(slider, { target: { value: '50' } })
     fireEvent.change(slider, { target: { value: '0' } }) // only the settled value is sent
 

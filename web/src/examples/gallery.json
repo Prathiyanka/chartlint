@@ -28,7 +28,10 @@
           }
         ]
       },
-      "mark": "bar",
+      "mark": {
+        "type": "bar",
+        "clip": true
+      },
       "encoding": {
         "x": {
           "field": "quarter",
@@ -75,7 +78,10 @@
           }
         ]
       },
-      "mark": "bar",
+      "mark": {
+        "type": "bar",
+        "clip": true
+      },
       "encoding": {
         "y": {
           "field": "team",
@@ -559,7 +565,10 @@
           }
         ]
       },
-      "mark": "bar",
+      "mark": {
+        "type": "bar",
+        "clip": true
+      },
       "encoding": {
         "x": {
           "field": "region",

@@ -62,9 +62,10 @@ function panel(overrides: Partial<Parameters<typeof WhatIfPanel>[0]> = {}) {
 describe('WhatIfPanel', () => {
   it('edits the y-axis start', () => {
     const props = panel()
-    const slider = screen.getByRole('slider', { name: 'Y-axis starts at' })
+    const slider = screen.getByRole('slider', { name: /^Y-axis starts at/ })
     expect(slider).toHaveValue('100')
     expect(slider).toHaveAttribute('min', '0')
+    expect(slider).toHaveAccessibleName('Y-axis starts at (originally 100)')
     fireEvent.change(slider, { target: { value: '0' } })
     expect(props.onEditsChange).toHaveBeenCalledWith({ yStart: 0, mark: null })
   })

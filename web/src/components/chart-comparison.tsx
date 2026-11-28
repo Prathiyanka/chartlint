@@ -93,12 +93,13 @@ export function ChartComparison({ original, corrected, highlight }: ChartCompari
       {mode === 'slider' ? (
         <SliderView original={original} corrected={corrected} highlight={highlight} />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-2">
+        // Panes sit side by side when both charts fit, and stack when they don't.
+        <div className="flex flex-wrap justify-center gap-6">
+          <div className="max-w-full space-y-2">
             <PaneLabel>Original</PaneLabel>
             <VegaChart spec={original} label="Original chart" highlight={highlight} />
           </div>
-          <div className="space-y-2">
+          <div className="max-w-full space-y-2">
             <PaneLabel>Corrected</PaneLabel>
             <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} />
           </div>

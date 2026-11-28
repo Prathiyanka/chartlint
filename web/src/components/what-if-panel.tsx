@@ -151,7 +151,8 @@ function YStartControl({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium">
-          Y-axis starts at
+          Y-axis starts at{' '}
+          <span className="font-normal text-muted-foreground">(originally {y.start})</span>
         </label>
         <div className="flex items-center gap-1.5">
           {value !== null && (
@@ -193,7 +194,6 @@ function YStartControl({
       />
       <div className="flex justify-between text-[0.7rem] text-muted-foreground tabular-nums">
         <span>{lo}</span>
-        <span>original {y.start}</span>
         <span>{hi}</span>
       </div>
     </div>

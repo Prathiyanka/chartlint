@@ -97,7 +97,7 @@ export function VegaChart({ spec, label, highlight = NO_REGIONS }: VegaChartProp
               'pointer-events-none absolute animate-in duration-300 fade-in',
               box.kind === 'outline'
                 ? 'rounded-md bg-highlight/10 ring-2 ring-highlight'
-                : 'border-y-2 border-dashed border-highlight bg-highlight/20',
+                : 'border-y-2 border-dashed border-highlight bg-highlight/8',
             )}
             style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
           >
