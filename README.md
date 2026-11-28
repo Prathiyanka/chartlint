@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: early development (Stage 1).** A working vertical slice is done: paste Vega-Lite, then get the truncated-y-axis rule's verdict, a misleadingness score, an automatic fix, and the original and corrected charts side by side. The other seven rules are next. See the [roadmap](#roadmap).
+> **Status: early development (Stage 1).** Paste Vega-Lite, then get each rule's verdict, a misleadingness score, automatic fixes, and the original and corrected charts side by side. Rules are being added one at a time. See the [roadmap](#roadmap).
 
 ## What it will catch
 | Rule | Why it misleads |
@@ -116,8 +116,18 @@ The response, trimmed:
 **Stage 1:**
 1. Scaffold ✅
 2. Schemas ✅
-3. Rule engine ✅, with 1 of 8 rules so far
-4. Fixer ✅, for the rules that exist
+3. Rule engine ✅, with deterministic fix ordering, a bounded fix loop with conflict detection, and per-rule settings. Rules so far:
+   - ✅ Truncated y-axis (vertical bars and areas)
+   - ✅ Inverted axis
+   - ✅ Missing axis labels, including a hidden non-zero baseline
+   - ✅ Extreme aspect ratio
+   - ⏳ Pie with too many slices, or not summing to 100%
+   - ⏳ Uneven or out-of-order time intervals
+   - ⏳ Dual y-axes with mismatched scales
+   - ⏳ Area-encoded values (size mapped to radius instead of area)
+   - ⏳ Truncated x-axis on horizontal bars
+   - ⏸ 3D effects, deferred to the image adapter (Stage 2), because Vega-Lite can't express 3D
+4. Fixer ✅, for the rules that exist. A fixer can decline, and the report then says why the issue wasn't fixed
 5. Vega-Lite adapter (minimal) ✅, then matplotlib
 6. API ✅
 7. Web UI (basic) ✅, with the slider, highlights and what-if controls to come
