@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -158,5 +158,98 @@ describe('Analysis', () => {
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Aggregated, zero: false' }))
     expect(editorText()).toContain('"aggregate": "sum"')
+  })
+})
+
+describe('What-if', () => {
+  const chart = {
+    data: {
+      values: [
+        { q: 'Q1', r: 102 },
+        { q: 'Q2', r: 109 },
+      ],
+    },
+    layer: [
+      {
+        mark: 'bar',
+        encoding: {
+          x: { field: 'q', type: 'ordinal' },
+          y: { field: 'r', type: 'quantitative', scale: { domain: [100, 110] } },
+        },
+      },
+    ],
+  }
+  const first = { ...misleadingResponse, original_vega_lite: chart }
+  const rules = [
+    {
+      id: 'pie-chart',
+      title: 'Pie chart',
+      rationale: '',
+      fixable: true,
+      settings: [
+        {
+          name: 'max_slices',
+          label: 'Max slices',
+          kind: 'integer',
+          default: 6,
+          minimum: 2,
+          maximum: 50,
+          exclusive_minimum: false,
+          exclusive_maximum: false,
+          description: 'Slices.',
+        },
+      ],
+    },
+  ]
+
+  function routeFetch(): ReturnType<typeof vi.fn> {
+    let analyses = 0
+    const fetchMock = vi.fn((url: string) => {
+      const body = url === '/api/rules' ? rules : analyses++ === 0 ? first : honestResponse
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function analyzeBodies(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
+    return (fetchMock.mock.calls as [string, RequestInit][])
+      .filter(([url]) => url === '/api/analyze')
+      .map(([, init]) => JSON.parse(init.body as string) as Record<string, unknown>)
+  }
+
+  it('re-analyzes the edited chart after the controls settle', async () => {
+    const fetchMock = routeFetch()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    const slider = await screen.findByRole('slider', { name: 'Y-axis starts at' })
+    fireEvent.change(slider, { target: { value: '50' } })
+    fireEvent.change(slider, { target: { value: '0' } }) // only the settled value is sent
+
+    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    const bodies = analyzeBodies(fetchMock)
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]).toMatchObject({
+      vega_lite: { layer: [{ encoding: { y: { scale: { domain: [0, 110] } } } }] },
+      settings: {},
+    })
+    expect(screen.getByText('−92 vs. original 92')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(await screen.findByLabelText('Misleadingness score 92 out of 100')).toBeInTheDocument()
+  })
+
+  it('sends rule-setting overrides generated from GET /rules', async () => {
+    const fetchMock = routeFetch()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    const slices = await screen.findByRole('spinbutton', { name: 'Max slices value' })
+    fireEvent.change(slices, { target: { value: '10' } })
+    await waitFor(() => {
+      expect(analyzeBodies(fetchMock)).toHaveLength(2)
+    })
+    expect(analyzeBodies(fetchMock)[1]).toMatchObject({
+      settings: { 'pie-chart': { max_slices: 10 } },
+    })
   })
 })

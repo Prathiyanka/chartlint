@@ -1,5 +1,5 @@
 import { LoaderCircle, Play } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ChartComparison } from '@/components/chart-comparison'
 import { IssueList } from '@/components/issue-list'
@@ -8,14 +8,38 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { WhatIfPanel } from '@/components/what-if-panel'
 import { EXAMPLES, exampleText } from '@/examples'
-import { type AnalyzeResponse, ApiError, analyze } from '@/lib/api'
+import { useDebounced } from '@/hooks/use-debounced'
+import {
+  type AnalyzeResponse,
+  ApiError,
+  type RuleSummary,
+  type SettingOverrides,
+  analyze,
+  fetchRules,
+} from '@/lib/api'
+import { NO_EDITS, type SpecEdits, applyEdits, describeSpec, hasEdits } from '@/lib/what-if'
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string; path?: string }
   | { kind: 'done'; result: AnalyzeResponse }
+
+interface WhatIf {
+  edits: SpecEdits
+  settings: SettingOverrides
+}
+
+/** The latest what-if analysis, tagged with the inputs it answers. */
+interface Live {
+  key: WhatIf
+  result: AnalyzeResponse | null
+  error: string | null
+}
+
+const WHAT_IF_DELAY_MS = 350
 
 function parseSpec(text: string): Record<string, unknown> {
   let parsed: unknown
@@ -33,13 +57,88 @@ function parseSpec(text: string): Record<string, unknown> {
   return parsed as Record<string, unknown>
 }
 
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.path) return `${error.message} (at ${error.path})`
+  return error instanceof Error ? error.message : String(error)
+}
+
 const firstExample = EXAMPLES[0]
 
 export default function App() {
   const [text, setText] = useState(firstExample ? exampleText(firstExample) : '')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [selectedIssue, setSelectedIssue] = useState<string | null>(null)
+  const [edits, setEdits] = useState<SpecEdits>(NO_EDITS)
+  const [settings, setSettings] = useState<SettingOverrides>({})
+  const [live, setLive] = useState<Live | null>(null)
+  const [rules, setRules] = useState<RuleSummary[] | null>(null)
+  const [rulesError, setRulesError] = useState<string | null>(null)
   const inFlight = useRef<AbortController | null>(null)
+
+  const base = status.kind === 'done' ? status.result : null
+  const whatIf = useMemo<WhatIf>(() => ({ edits, settings }), [edits, settings])
+  const debounced = useDebounced(whatIf, WHAT_IF_DELAY_MS)
+  const active = hasEdits(edits) || Object.keys(settings).length > 0
+
+  const run = useCallback(async (spec: string) => {
+    inFlight.current?.abort()
+    const controller = new AbortController()
+    inFlight.current = controller
+    setStatus({ kind: 'loading' })
+    try {
+      const result = await analyze(parseSpec(spec), controller.signal)
+      setSelectedIssue(null)
+      setEdits(NO_EDITS)
+      setSettings({})
+      setLive(null)
+      setStatus({ kind: 'done', result })
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiError) {
+        setStatus({ kind: 'error', message: error.message, path: error.path || undefined })
+      } else {
+        setStatus({ kind: 'error', message: String(error) })
+      }
+    }
+  }, [])
+
+  // Live what-if: re-analyze the edited chart once the controls settle.
+  useEffect(() => {
+    if (!base) return
+    if (!hasEdits(debounced.edits) && Object.keys(debounced.settings).length === 0) return
+    const controller = new AbortController()
+    const edited = applyEdits(base.original_vega_lite, debounced.edits)
+    analyze(edited, controller.signal, debounced.settings).then(
+      (result) => {
+        setLive({ key: debounced, result, error: null })
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        setLive((prev) => ({
+          key: debounced,
+          result: prev?.result ?? null,
+          error: errorMessage(error),
+        }))
+      },
+    )
+    return () => {
+      controller.abort()
+    }
+  }, [base, debounced])
+
+  // Rule settings are only needed once there's a chart to tune.
+  useEffect(() => {
+    if (!base || rules || rulesError) return
+    const controller = new AbortController()
+    fetchRules(controller.signal).then(setRules, (error: unknown) => {
+      if (!controller.signal.aborted) {
+        setRulesError(`Couldn't load rule settings: ${errorMessage(error)}`)
+      }
+    })
+    return () => {
+      controller.abort()
+    }
+  }, [base, rules, rulesError])
 
   useEffect(() => {
     if (!selectedIssue) return
@@ -52,28 +151,11 @@ export default function App() {
     }
   }, [selectedIssue])
 
-  const run = useCallback(async () => {
-    inFlight.current?.abort()
-    const controller = new AbortController()
-    inFlight.current = controller
-    setStatus({ kind: 'loading' })
-    try {
-      const result = await analyze(parseSpec(text), controller.signal)
-      setSelectedIssue(null)
-      setStatus({ kind: 'done', result })
-    } catch (error) {
-      if (controller.signal.aborted) return
-      if (error instanceof ApiError) {
-        setStatus({ kind: 'error', message: error.message, path: error.path || undefined })
-      } else {
-        setStatus({ kind: 'error', message: String(error) })
-      }
-    }
-  }, [text])
-
-  const result = status.kind === 'done' ? status.result : null
-  const report = result?.report
+  const shown = active ? (live?.result ?? base) : base
+  const report = shown?.report
+  const updating = active && live?.key !== whatIf
   const highlight = report?.issues.find((issue) => issue.id === selectedIssue)?.regions
+  const facts = useMemo(() => (base ? describeSpec(base.original_vega_lite) : null), [base])
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -95,7 +177,57 @@ export default function App() {
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        {shown && report && (
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <Card>
+              <CardHeader>
+                <CardTitle>Original vs. corrected</CardTitle>
+                <CardDescription>
+                  {shown.corrected_vega_lite
+                    ? 'The corrected chart has every automatic fix applied.'
+                    : 'As the author drew it.'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ChartComparison
+                  original={shown.original_vega_lite}
+                  corrected={shown.corrected_vega_lite ?? null}
+                  highlight={highlight}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Findings</CardTitle>
+                <CardDescription>Select an issue to highlight it on the charts.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <ScoreSummary
+                  score={report.score}
+                  issues={report.issues}
+                  baseline={active && base ? base.report.score.score : undefined}
+                />
+                <IssueList
+                  issues={report.issues}
+                  fixes={report.fixes}
+                  unfixed={report.unfixed}
+                  selectedId={selectedIssue}
+                  onSelect={setSelectedIssue}
+                />
+                {report.notices.length > 0 && (
+                  <ul className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
+                    {report.notices.map((notice, i) => (
+                      <li key={`${notice.code}-${String(i)}`}>{notice.message}</li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Card>
             <CardHeader>
               <CardTitle>Vega-Lite spec</CardTitle>
@@ -127,29 +259,10 @@ export default function App() {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault()
-                    void run()
+                    void run(text)
                   }
                 }}
               />
-              <Button
-                onClick={() => void run()}
-                disabled={status.kind === 'loading'}
-                className="w-full sm:w-auto"
-              >
-                {status.kind === 'loading' ? <LoaderCircle className="animate-spin" /> : <Play />}
-                Analyze
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Findings</CardTitle>
-              {status.kind === 'idle' && (
-                <CardDescription>Run an analysis to see issues and the score.</CardDescription>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-6">
               {status.kind === 'error' && (
                 <div
                   role="alert"
@@ -161,48 +274,49 @@ export default function App() {
                   )}
                 </div>
               )}
-              {report && (
-                <>
-                  <ScoreSummary score={report.score} issues={report.issues} />
-                  <IssueList
-                    issues={report.issues}
-                    fixes={report.fixes}
-                    unfixed={report.unfixed}
-                    selectedId={selectedIssue}
-                    onSelect={setSelectedIssue}
-                  />
-                  {report.notices.length > 0 && (
-                    <ul className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
-                      {report.notices.map((notice, i) => (
-                        <li key={`${notice.code}-${String(i)}`}>{notice.message}</li>
-                      ))}
-                    </ul>
-                  )}
-                </>
+              <Button
+                onClick={() => void run(text)}
+                disabled={status.kind === 'loading'}
+                className="w-full sm:w-auto"
+              >
+                {status.kind === 'loading' ? <LoaderCircle className="animate-spin" /> : <Play />}
+                Analyze
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>What if…</CardTitle>
+              <CardDescription>
+                Try other choices for this chart, or tune how strict each rule is.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {base && facts ? (
+                <WhatIfPanel
+                  facts={facts}
+                  edits={edits}
+                  onEditsChange={setEdits}
+                  rules={rules}
+                  rulesError={rulesError}
+                  settings={settings}
+                  onSettingsChange={setSettings}
+                  updating={updating}
+                  error={active ? (live?.error ?? null) : null}
+                  onReset={() => {
+                    setEdits(NO_EDITS)
+                    setSettings({})
+                  }}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Analyze a chart first, then change it here and watch the score respond.
+                </p>
               )}
             </CardContent>
           </Card>
         </div>
-
-        {result && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Original vs. corrected</CardTitle>
-              <CardDescription>
-                {result.corrected_vega_lite
-                  ? 'The corrected chart has every automatic fix applied.'
-                  : 'As the author drew it.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ChartComparison
-                original={result.original_vega_lite}
-                corrected={result.corrected_vega_lite ?? null}
-                highlight={highlight}
-              />
-            </CardContent>
-          </Card>
-        )}
       </main>
     </div>
   )
