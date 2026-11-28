@@ -223,6 +223,13 @@ def test_fix_for_negative_data() -> None:
     assert y.scale.domain == (-100, 0)
 
 
+def test_fix_keeps_a_descending_domain_descending() -> None:
+    """Direction is the inverted-axis rule's business. This fix only moves the baseline."""
+    y = _fixed(chart([96, 99], (100, 95))).layers[0].encoding.y
+    assert y is not None
+    assert y.scale.domain == (100, 0)
+
+
 def test_fix_records_changes_and_marks_provenance() -> None:
     spec = chart([96, 99], (95, 100))
     fixed, applied = fix_one(ENGINE, spec, only_issue(ENGINE, spec))

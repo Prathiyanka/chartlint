@@ -140,7 +140,7 @@ def check(spec: ChartSpec, settings: NoSettings) -> list[Issue]:
 
 
 def fix(editor: SpecEditor, issue: Issue, settings: NoSettings) -> str | NotFixable:
-    """Extend the domain to zero, keeping the far end, and turn on ``zero``.
+    """Extend the domain to zero, keeping the far end and the axis direction, and turn on ``zero``.
 
     The fix recomputes from the *current* spec instead of trusting the issue's numbers.
     """
@@ -162,6 +162,8 @@ def fix(editor: SpecEditor, issue: Issue, settings: NoSettings) -> str | NotFixa
         domain = (min(lo, numeric.min), 0.0)
     else:
         return stale
+    if y.scale.domain[0] > y.scale.domain[1]:
+        domain = (domain[1], domain[0])  # keep the axis direction; inversion is another rule
     editor.set(_domain_ptr(layer_index), domain)
     editor.set(join_pointer("layers", layer_index, "encoding", "y", "scale", "zero"), True)
     return "Start the y-axis at 0"
