@@ -6,6 +6,7 @@
 * single views and one level of ``layer``, with top-level ``encoding`` inherited
 * marks bar, line, area, point, arc and rect, as a string or ``{type, ...}``
 * channels x, y, color, size and theta, as ``{field, type, aggregate, scale, axis, title, sort}``
+* a size scale of ``{type: pow, exponent: 2}``, read as size mapped to radius
 * aggregates sum, mean/average, median, min, max and count
 * ``scale.type``, ``domain``, ``domainMin``/``domainMax``, ``zero``, ``reverse`` and ``range``
 * ``width``/``height`` (numbers or ``{step}``), ``title``, ``description`` and ``resolve.scale``
@@ -32,7 +33,7 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import ValidationError
 
@@ -196,6 +197,26 @@ def _infer_type(values: Sequence[Scalar]) -> FieldType:
     return FieldType.NOMINAL
 
 
+SizeMapping = Literal["area", "radius", "length"]
+
+
+def _size_mapping(raw: Json, path: str) -> tuple[Json, SizeMapping]:
+    """Read what a size scale makes proportional to the value.
+
+    Vega-Lite's ``size`` is a mark's area. A ``pow`` scale with exponent 2 makes the area
+    grow with the square of the value, so the *radius* is what's proportional: a
+    well-known way to exaggerate differences. Exponent 1 is plain area.
+    """
+    scale = raw.get("scale")
+    if not isinstance(scale, dict) or scale.get("type") != "pow":
+        return raw, "area"
+    exponent = scale.get("exponent", 1)
+    if exponent not in (1, 2):
+        raise _err("unsupported", "size scales support only pow exponents 1 and 2", path)
+    rest_scale = {k: v for k, v in scale.items() if k not in ("type", "exponent")}
+    return {**raw, "scale": rest_scale}, "radius" if exponent == 2 else "area"
+
+
 def _stacks(fields: Mapping[str, FieldEncoding]) -> bool:
     """Whether Vega-Lite would stack these bars or areas by color.
 
@@ -257,9 +278,13 @@ class _LayerBuilder:
             if channel in rest:
                 raise _err("unsupported", f"the {channel} channel isn't supported yet", path)
         fields: dict[str, FieldEncoding] = {}
+        size_mapping: SizeMapping = "area"
         for channel in _CHANNELS:
             if channel in rest:
-                fields[channel] = self.field(channel, _as_dict(rest.pop(channel), path), mark)
+                raw_field = _as_dict(rest.pop(channel), path)
+                if channel == "size":
+                    raw_field, size_mapping = _size_mapping(raw_field, f"{path}.size")
+                fields[channel] = self.field(channel, raw_field, mark)
         if mark.type in (MarkType.BAR, MarkType.AREA) and _stacks(fields):
             stack = (
                 raw.get("y", {}).get("stack", "zero") if isinstance(raw.get("y"), dict) else "zero"
@@ -271,7 +296,9 @@ class _LayerBuilder:
                     f"{path}.y.stack",
                 )
         size = fields.pop("size", None)
-        size_enc = SizeEncoding(**size.model_dump()) if size is not None else None
+        size_enc = (
+            SizeEncoding(**size.model_dump(), mapping=size_mapping) if size is not None else None
+        )
         return Encoding(**fields, size=size_enc, vl_passthrough=rest)
 
     def field(self, channel: str, raw: Json, mark: Mark) -> FieldEncoding:

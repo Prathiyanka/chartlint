@@ -14,7 +14,7 @@ from typing import Any
 from pydantic import JsonValue
 from pydantic_core import to_jsonable_python
 
-from chartlint.spec import Axis, ChartSpec, FieldEncoding, Layer, ValueSource
+from chartlint.spec import Axis, ChartSpec, FieldEncoding, Layer, SizeEncoding, ValueSource
 from chartlint.spec.pointer import join_pointer
 
 SCHEMA_URL = "https://vega.github.io/schema/vega-lite/v6.json"
@@ -53,6 +53,10 @@ def _field(spec: ChartSpec, layer: int, channel: str, enc: FieldEncoding) -> dic
         vl_scale["reverse"] = True
     if scale.range is not None:
         vl_scale["range"] = list(scale.range)
+    if isinstance(enc, SizeEncoding) and enc.mapping != "area" and scale.type is None:
+        # Vega-Lite sizes by area. Squaring makes the radius (or side) proportional instead,
+        # so the chart renders the way it was really drawn.
+        vl_scale.update(type="pow", exponent=2)
     if vl_scale:
         out["scale"] = vl_scale
 
