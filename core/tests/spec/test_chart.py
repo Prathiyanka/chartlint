@@ -10,6 +10,7 @@ from chartlint.spec.chart import (
     FieldEncoding,
     FieldType,
     Layer,
+    Legend,
     Mark,
     MarkType,
     Resolve,
@@ -201,3 +202,11 @@ def test_layer_passthrough_cannot_carry_data_or_transforms(bar_spec: ChartSpec) 
 def test_spec_passthrough_cannot_carry_facets(bar_spec: ChartSpec) -> None:
     with pytest.raises(ValidationError, match="cannot carry"):
         bar_spec.model_copy(update={"vl_passthrough": {"facet": {"field": "region"}}})
+
+
+def test_guides_belong_to_their_channels() -> None:
+    with pytest.raises(ValidationError, match="can't have an axis"):
+        Encoding(color=FieldEncoding(field="c", type=FieldType.NOMINAL, axis=Axis()))
+    with pytest.raises(ValidationError, match="can't have a legend"):
+        Encoding(x=FieldEncoding(field="c", type=FieldType.NOMINAL, legend=Legend()))
+    assert Encoding(color=FieldEncoding(field="c", type=FieldType.NOMINAL, legend=Legend()))

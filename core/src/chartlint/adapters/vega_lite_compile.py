@@ -62,6 +62,9 @@ def _field(spec: ChartSpec, layer: int, channel: str, enc: FieldEncoding) -> dic
 
     if enc.axis is not None:
         out["axis"] = _axis(enc.axis)
+    if enc.legend is not None:
+        legend = enc.legend
+        out["legend"] = {**legend.vl_passthrough, "title": legend.title} if legend.visible else None
     return out
 
 

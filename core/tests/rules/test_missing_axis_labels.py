@@ -17,6 +17,7 @@ from chartlint.spec import (
     FieldProvenance,
     FieldType,
     Layer,
+    Legend,
     Mark,
     MarkType,
     Resolve,
@@ -26,6 +27,7 @@ from chartlint.spec import (
     SourceKind,
     SpecMeta,
     ValueSource,
+    replace_at,
 )
 from chartlint.testing import assert_round_trip, fix_one, only_issue
 
@@ -173,6 +175,12 @@ def test_untitled_category_and_time_axes_are_fine() -> None:
 
 def test_legend_can_stand_in_for_category_labels() -> None:
     assert ENGINE.analyze(chart(x_axis=Axis(title="Cat", labels=False), color_by_x=True)) == []
+
+
+def test_a_hidden_legend_cannot_stand_in() -> None:
+    spec = chart(x_axis=Axis(title="Cat", labels=False), color_by_x=True)
+    hidden = replace_at(spec, "/layers/0/encoding/color/legend", Legend(visible=False))[0]
+    assert only_issue(ENGINE, hidden)
 
 
 def test_pie_charts_have_no_axes(pie_spec: ChartSpec) -> None:

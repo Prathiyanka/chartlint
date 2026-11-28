@@ -204,6 +204,7 @@ export interface FieldEncoding {
   aggregate: ('sum' | 'mean' | 'median' | 'count' | 'min' | 'max') | null
   scale: Scale
   axis: Axis | null
+  legend: Legend | null
 }
 export interface Scale {
   vl_passthrough: {
@@ -226,6 +227,13 @@ export interface Axis {
   ticks: boolean
   grid: boolean
 }
+export interface Legend {
+  vl_passthrough: {
+    [k: string]: JsonValue
+  }
+  title: string | null
+  visible: boolean
+}
 export interface SizeEncoding {
   vl_passthrough: {
     [k: string]: JsonValue
@@ -235,6 +243,7 @@ export interface SizeEncoding {
   aggregate: ('sum' | 'mean' | 'median' | 'count' | 'min' | 'max') | null
   scale: Scale
   axis: Axis | null
+  legend: Legend | null
   mapping: 'area' | 'radius' | 'length'
 }
 /**

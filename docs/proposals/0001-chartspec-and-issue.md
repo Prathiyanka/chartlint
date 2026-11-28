@@ -113,7 +113,7 @@ ChartSpec
 ├─ layers: (Layer, ...)≥1
 │   └─ Layer { mark: Mark{type, color?, inner_radius?, effects{three_d, tilt_degrees?}},
 │              encoding: Encoding{ x?, y?, color?, size?, theta? }, name? }
-│        FieldEncoding { field, type, aggregate?, scale: Scale, axis?: Axis }
+│        FieldEncoding { field, type, aggregate?, scale: Scale, axis?: Axis, legend?: Legend }
 │        Scale { type?, domain?, categories?, zero?, reverse, range? }
 │        Axis  { title?, orient?, labels, ticks, grid }
 ├─ resolve: { x, y : shared | independent }
@@ -155,3 +155,7 @@ Issue { id, rule_id, analyzer, strength, severity (derived), confidence, title, 
 | 4 | Chart-type modeling | One Layer with a type field. **Validation on every change.** Dual y supported. |
 | 5 | Strength vs severity | Continuous strength 0–1, **severity derived from it by fixed thresholds**, and the **score has a per-issue breakdown** |
 | 6 | Exclusions | Small multiples and annotations excluded. **Leave room for annotations** (D10). |
+
+### Amendment (2026-11-27): legends
+
+`FieldEncoding.legend: Legend | None` (approved by the user) models a color or size legend: `title` and `visible` (false for Vega-Lite `legend: null`), with other legend properties in passthrough. `legend` is now reserved on `FieldEncoding`, so a legend can't hide in passthrough. `Encoding` rejects an axis on color, size or theta, and a legend on x, y or theta. A hidden legend no longer counts as naming the categories in `missing-axis-labels`.

@@ -48,6 +48,7 @@ from chartlint.spec import (
     FieldProvenance,
     FieldType,
     Layer,
+    Legend,
     Mark,
     MarkType,
     Notice,
@@ -69,6 +70,7 @@ Json = dict[str, Any]
 _MARKS = {m.value: m for m in MarkType}
 _CHANNELS = ("x", "y", "color", "size", "theta")
 _POSITIONAL = ("x", "y")
+_LEGEND_CHANNELS = ("color", "size")
 _UNSUPPORTED_TOP = ("facet", "repeat", "concat", "hconcat", "vconcat", "spec", "transform")
 _UNSUPPORTED_LAYER = ("data", "transform", "layer", "facet", "repeat")
 _UNSUPPORTED_CHANNELS = (
@@ -332,12 +334,11 @@ class _LayerBuilder:
         scale = self.scale(channel, rest.pop("scale", {}), field_type, values, path)
 
         axis: Axis | None = None
+        legend: Legend | None = None
         if channel in _POSITIONAL:
             axis = self.axis(rest.pop("axis", {}), title, field_type, path)
-        elif title is not None:
-            legend = rest.get("legend")
-            if isinstance(legend, dict) or (legend is None and "legend" not in rest):
-                rest["legend"] = {"title": title, **(legend or {})}
+        elif channel in _LEGEND_CHANNELS:
+            legend = self.legend(rest.pop("legend", {}), title, path)
 
         if categories is not None:
             scale = scale.model_copy(update={"categories": categories})
@@ -346,7 +347,7 @@ class _LayerBuilder:
         if "stack" in rest and rest["stack"] is not None and rest["stack"] is not False:
             raise _err("unsupported", "stacking isn't supported yet", f"{path}.stack")
         return FieldEncoding(
-            field=name, type=field_type, scale=scale, axis=axis, vl_passthrough=rest
+            field=name, type=field_type, scale=scale, axis=axis, legend=legend, vl_passthrough=rest
         )
 
     @staticmethod
@@ -440,6 +441,14 @@ class _LayerBuilder:
             range=tuple(color_range) if color_range is not None else None,
             vl_passthrough=rest,
         )
+
+    @staticmethod
+    def legend(raw: object, title: object, path: str) -> Legend:
+        if raw is None:  # legend: null hides the legend
+            return Legend(title=None, visible=False)
+        rest = dict(_as_dict(raw, f"{path}.legend"))
+        title = rest.pop("title", title)
+        return Legend(title=title if isinstance(title, str) else None, vl_passthrough=rest)
 
     def axis(self, raw: object, title: object, field_type: FieldType, path: str) -> Axis:
         if raw is None:  # axis: null hides the axis entirely

@@ -6,7 +6,7 @@ import pytest
 from chartlint.adapters import AdapterError, parse_vega_lite, to_vega_lite
 from chartlint.analysis import RuleEngine, run_pipeline
 from chartlint.rules.truncated_y_axis import RULE
-from chartlint.spec import FieldType, MarkType, ScaleType, ValueSource
+from chartlint.spec import FieldType, Legend, MarkType, ScaleType, ValueSource
 
 ENGINE = RuleEngine([RULE])
 Y_DOMAIN = "/layers/0/encoding/y/scale/domain"
@@ -296,6 +296,32 @@ def test_unstacked_colored_bars_are_allowed() -> None:
 def test_coloring_by_the_category_field_is_not_stacking() -> None:
     vl = _with("encoding.color", {"field": "q", "type": "nominal"})
     assert parse_vega_lite(vl).spec.layers[0].encoding.color is not None
+
+
+def test_legend_title_and_properties_are_modeled() -> None:
+    vl = _with(
+        "encoding.color",
+        {"field": "q", "type": "nominal", "title": "Quarter", "legend": {"orient": "bottom"}},
+    )
+    color = parse_vega_lite(vl).spec.layers[0].encoding.color
+    assert color is not None
+    assert color.legend == Legend(title="Quarter", vl_passthrough={"orient": "bottom"})
+    compiled: Any = to_vega_lite(parse_vega_lite(vl).spec)
+    assert compiled["layer"][0]["encoding"]["color"]["legend"] == {
+        "orient": "bottom",
+        "title": "Quarter",
+    }
+
+
+def test_legend_title_defaults_to_the_field_and_can_be_hidden() -> None:
+    color = parse_vega_lite(_with("encoding.color", {"field": "q", "type": "nominal"})).spec
+    assert color.layers[0].encoding.color.legend == Legend(title="q")  # type: ignore[union-attr]
+    hidden = _with("encoding.color", {"field": "q", "type": "nominal", "legend": None})
+    spec = parse_vega_lite(hidden).spec
+    assert spec.layers[0].encoding.color.legend == Legend(title=None, visible=False)  # type: ignore[union-attr]
+    compiled: Any = to_vega_lite(spec)
+    assert compiled["layer"][0]["encoding"]["color"]["legend"] is None
+    assert to_vega_lite(parse_vega_lite(compiled).spec) == compiled  # idempotent
 
 
 def test_aggregation_with_multiple_layers_is_rejected() -> None:

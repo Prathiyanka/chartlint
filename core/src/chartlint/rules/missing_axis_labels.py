@@ -80,7 +80,9 @@ def _baseline_hidden(enc: FieldEncoding) -> bool:
 
 def _legend_names_categories(layer: Layer, enc: FieldEncoding) -> bool:
     color = layer.encoding.color
-    return color is not None and color.field == enc.field
+    if color is None or color.field != enc.field:
+        return False
+    return color.legend is None or color.legend.visible
 
 
 def _axis_ptr(layer: int, channel: str, *rest: str) -> str:

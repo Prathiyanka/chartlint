@@ -671,6 +671,17 @@
             }
           ],
           "default": null
+        },
+        "legend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Legend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -679,7 +690,8 @@
         "type",
         "aggregate",
         "scale",
-        "axis"
+        "axis",
+        "legend"
       ],
       "title": "FieldEncoding",
       "type": "object"
@@ -918,6 +930,42 @@
         "name"
       ],
       "title": "Layer",
+      "type": "object"
+    },
+    "Legend": {
+      "additionalProperties": false,
+      "properties": {
+        "vl_passthrough": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Vl Passthrough",
+          "type": "object"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "vl_passthrough",
+        "title",
+        "visible"
+      ],
+      "title": "Legend",
       "type": "object"
     },
     "Mark": {
@@ -1415,6 +1463,17 @@
           ],
           "default": null
         },
+        "legend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Legend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "mapping": {
           "default": "area",
           "enum": [
@@ -1433,6 +1492,7 @@
         "aggregate",
         "scale",
         "axis",
+        "legend",
         "mapping"
       ],
       "title": "SizeEncoding",

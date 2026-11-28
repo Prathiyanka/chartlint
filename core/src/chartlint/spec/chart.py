@@ -99,9 +99,27 @@ class Axis(_Passthrough):
     grid: bool = False
 
 
+class Legend(_Passthrough):
+    VL_RESERVED = frozenset({"title"})
+
+    title: str | None = None  # None means no title is shown
+    visible: bool = True  # False when the legend is hidden (Vega-Lite ``legend: null``)
+
+
 class FieldEncoding(_Passthrough):
     VL_RESERVED = frozenset(
-        {"field", "type", "aggregate", "scale", "axis", "title", "bin", "timeUnit", "sort"}
+        {
+            "field",
+            "type",
+            "aggregate",
+            "scale",
+            "axis",
+            "legend",
+            "title",
+            "bin",
+            "timeUnit",
+            "sort",
+        }
     )
 
     field: str
@@ -109,6 +127,7 @@ class FieldEncoding(_Passthrough):
     aggregate: Literal["sum", "mean", "median", "count", "min", "max"] | None = None
     scale: Scale = Field(default_factory=Scale)
     axis: Axis | None = None  # positional channels only
+    legend: Legend | None = None  # color and size only; None means the default legend
 
 
 class SizeEncoding(FieldEncoding):
@@ -132,6 +151,18 @@ class Encoding(_Passthrough):
     color: FieldEncoding | None = None
     size: SizeEncoding | None = None
     theta: FieldEncoding | None = None  # pie or donut slice angle
+
+    @model_validator(mode="after")
+    def _check_guides(self) -> Self:
+        for name in ("color", "size", "theta"):
+            enc = getattr(self, name)
+            if enc is not None and enc.axis is not None:
+                raise ValueError(f"encoding.{name} can't have an axis; axes are for x and y")
+        for name in ("x", "y", "theta"):
+            enc = getattr(self, name)
+            if enc is not None and enc.legend is not None:
+                raise ValueError(f"encoding.{name} can't have a legend")
+        return self
 
     def channels(self) -> dict[str, FieldEncoding]:
         """The channels that are set, keyed by name."""
