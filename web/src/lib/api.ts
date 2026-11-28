@@ -8,6 +8,15 @@ export type { AnalyzeResponse, RuleSummary, SettingInfo }
 /** Per-rule setting overrides: `{ ruleId: { settingName: value } }`. */
 export type SettingOverrides = NonNullable<AnalyzeRequest['settings']>
 
+/**
+ * Where the API lives: `VITE_API_URL` in production builds, else the dev server's `/api`
+ * proxy. The value is fixed at build time.
+ */
+export const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '')
+
+/** True when the API is a separate (possibly sleeping) server rather than the dev proxy. */
+export const REMOTE_API = API_BASE !== '/api'
+
 /** An error with a machine-readable code, from the API or from the network. */
 export class ApiError extends Error {
   readonly code: string
@@ -30,11 +39,13 @@ function isErrorResponse(body: unknown): body is ErrorResponse {
 async function request(path: string, init: RequestInit): Promise<unknown> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, init)
+    response = await fetch(`${API_BASE}${path}`, init)
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(
-      'Could not reach the ChartLint API. Start it with: uv run uvicorn chartlint_api.main:app',
+      REMOTE_API
+        ? "Couldn't reach the ChartLint server. It may still be starting up; try again in a moment."
+        : 'Could not reach the ChartLint API. Start it with: uv run uvicorn chartlint_api.main:app',
       'network',
     )
   }
@@ -61,6 +72,15 @@ export async function analyze(
     body: JSON.stringify(body),
     signal,
   })) as AnalyzeResponse
+}
+
+/**
+ * Nudge a sleeping server awake as soon as the page loads, so it's likely up by the time
+ * someone clicks Analyze. Failures are ignored: this is only a head start.
+ */
+export function warmUp(): void {
+  if (!REMOTE_API) return
+  fetch(`${API_BASE}/health`).catch(() => undefined)
 }
 
 /** Every rule with its settings (kind, default, bounds), for generating controls. */

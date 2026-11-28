@@ -20,6 +20,7 @@ import {
   type SettingOverrides,
   analyze,
   fetchRules,
+  warmUp,
 } from '@/lib/api'
 import { NO_EDITS, type SpecEdits, applyEdits, describeSpec, hasEdits } from '@/lib/what-if'
 
@@ -42,6 +43,8 @@ interface Live {
 }
 
 const WHAT_IF_DELAY_MS = 350
+/** After this long, a request is probably waiting for a sleeping server to wake. */
+export const SLOW_REQUEST_MS = 4000
 
 function parseSpec(text: string): Record<string, unknown> {
   let parsed: unknown
@@ -80,7 +83,23 @@ export default function App() {
   const [rulesError, setRulesError] = useState<string | null>(null)
   const inFlight = useRef<AbortController | null>(null)
 
+  const [slow, setSlow] = useState(false)
   const base = status.kind === 'done' ? status.result : null
+
+  useEffect(() => {
+    warmUp()
+  }, [])
+
+  useEffect(() => {
+    if (status.kind !== 'loading') return
+    const timer = setTimeout(() => {
+      setSlow(true)
+    }, SLOW_REQUEST_MS)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [status.kind])
   const whatIf = useMemo<WhatIf>(() => ({ edits, settings }), [edits, settings])
   const debounced = useDebounced(whatIf, WHAT_IF_DELAY_MS)
   const active = hasEdits(edits) || Object.keys(settings).length > 0
@@ -217,6 +236,22 @@ export default function App() {
         </div>
 
         <ExampleGallery examples={EXAMPLES} activeId={activeExample} onLoad={loadExample} />
+
+        {status.kind === 'loading' && slow && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-sm"
+          >
+            <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
+            <p>
+              <span className="font-medium">Waking up the server…</span>{' '}
+              <span className="text-muted-foreground">
+                The free server sleeps when nobody's using it. The first analysis can take up to a
+                minute; after that it's quick.
+              </span>
+            </p>
+          </div>
+        )}
 
         {shown && report && (
           <div

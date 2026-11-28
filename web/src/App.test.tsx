@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { honestResponse, misleadingResponse } from '@/test/fixtures'
 
-import App from './App'
+import App, { SLOW_REQUEST_MS } from './App'
 
 // jsdom can't render Vega, so a stub records what would have been embedded.
 const embed = vi.hoisted(() => vi.fn(() => Promise.resolve({ finalize: vi.fn() })))
@@ -266,5 +266,30 @@ describe('What-if', () => {
     expect(analyzeBodies(fetchMock)[1]).toMatchObject({
       settings: { 'pie-chart': { max_slices: 10 } },
     })
+  })
+})
+
+describe('Slow server', () => {
+  it('says the server is waking up when the first request is slow', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let respond: (r: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            respond = resolve
+          }),
+      ),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(screen.queryByText(/Waking up the server/)).not.toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(SLOW_REQUEST_MS + 10)
+    expect(screen.getByRole('status')).toHaveTextContent(/Waking up the server/)
+    respond(new Response(JSON.stringify(honestResponse), { status: 200 }))
+    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    expect(screen.queryByText(/Waking up the server/)).not.toBeInTheDocument()
+    vi.useRealTimers()
   })
 })
