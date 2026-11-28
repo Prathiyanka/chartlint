@@ -6,6 +6,9 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.9"]
 
+[project.scripts]
+chartlint = "chartlint.cli:main"
+
 [project.optional-dependencies]
 # Figure inspection and the `chartlint check` CLI. The static parser the API uses
 # doesn't need matplotlib, so the API image stays without it.
