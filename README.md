@@ -121,9 +121,9 @@ The response, trimmed:
    - ✅ Inverted axis
    - ✅ Missing axis labels, including a hidden non-zero baseline
    - ✅ Extreme aspect ratio
-   - ⏳ Pie with too many slices, or not summing to 100%
-   - ⏳ Uneven or out-of-order time intervals
-   - ⏳ Dual y-axes with mismatched scales
+   - ✅ Pie with too many slices, or not summing to 100%
+   - ✅ Uneven or out-of-order time intervals
+   - ✅ Dual y-axes with mismatched scales
    - ⏳ Area-encoded values (size mapped to radius instead of area)
    - ⏳ Truncated x-axis on horizontal bars
    - ⏸ 3D effects, deferred to the image adapter (Stage 2), because Vega-Lite can't express 3D
