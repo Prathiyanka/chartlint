@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: Stage 1 complete for Vega-Lite input.** Pick one of 12 gallery charts, or paste your own Vega-Lite. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. The matplotlib adapter is next. See the [roadmap](#roadmap).
+> **Status: Stage 1 complete.** Pick one of 12 gallery charts, or paste your own Vega-Lite or matplotlib code. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. On your own machine, `chartlint check script.py` runs a matplotlib script and checks every figure it draws. See the [roadmap](#roadmap).
 
 ## Live demo
 
@@ -97,6 +97,26 @@ Check everything, which is what CI runs:
 npm run check    # ruff, mypy, pytest, eslint, prettier, tsc, vitest, build
 ```
 
+## Checking matplotlib
+
+There are two ways in, and they read the same chart the same way:
+
+| | **Web app and API** | **`chartlint check` CLI** |
+|---|---|---|
+| How | Parses the code with Python's `ast` module. **Nothing is executed.** | Runs your script on your machine (Agg backend, `plt.show()` is a no-op) and inspects each figure it leaves open |
+| Reads | Literal data and a documented subset: `bar`, `barh`, `plot`, `scatter`, `pie`, limits, `invert_*axis`, log scales, labels, hidden ticks, `twinx`, `figsize` | Anything matplotlib drew: computed data, loops, pandas, every subplot |
+| Anything else | Rejected with its line number and "use the CLI" | n/a |
+
+```bash
+pip install "chartlint[matplotlib] @ git+https://github.com/Prathiyanka/chartlint#subdirectory=core"
+
+chartlint check my_chart.py              # run it locally, check every figure
+chartlint check my_chart.py --static     # read it without running it, like the web app
+chartlint check chart.vl.json --json     # a Vega-Lite spec; JSON output
+```
+
+It exits with 1 when an issue reaches `--fail-on` (default `medium`), so it can gate CI. From Python, `chartlint.adapters.matplotlib_figure.inspect_figure(fig)` returns a ChartSpec for each chart on a Figure.
+
 ## Example
 
 Open http://localhost:5173 and click **Revenue grew 7%** in the gallery. Drag the divider to compare the charts. Click the issue to see the axis outlined on the original, and the hidden 0–100 band shaded on the corrected chart. Then drag **Y-axis starts at** in *What if…* back toward 100, and watch the score climb.
@@ -154,7 +174,7 @@ The response, trimmed:
    - ✅ Truncated x-axis on horizontal bars
    - ⏸ 3D effects, deferred to the image adapter (Stage 2), because Vega-Lite can't express 3D
 4. Fixer ✅, for the rules that exist. A fixer can decline, and the report then says why the issue wasn't fixed
-5. Vega-Lite adapter (minimal) ✅, then matplotlib
+5. Adapters ✅: a minimal Vega-Lite subset; matplotlib through a static `ast` parser (the API) and live figure inspection (the `chartlint check` CLI), checked against each other
 6. API ✅
 7. Web UI ✅: an example gallery (one chart per rule, plus multi-issue charts), a comparison slider, issue highlighting, live what-if controls (y-axis start, chart type, and every rule threshold, generated from `GET /rules`), and dark mode
 8. Fixtures and tests throughout
@@ -173,7 +193,8 @@ The response, trimmed:
   - A **single intermediate representation** lets N input formats share one analysis pipeline, the same way compilers share an IR.
   - **Rules are plugins** that register themselves.
   - **Fixers are pure functions**, which makes every fix testable as "fix, re-analyze, issue gone".
-  - The matplotlib adapter **parses code statically instead of executing it**, so the API is safe to host.
+  - **Two matplotlib adapters, one interpretation.** The public API parses code statically and never runs it, which is what makes it safe to host. The CLI runs scripts on the user's own machine and inspects the real figures. Both fill in the same small model of what's drawn, and one builder turns that into a ChartSpec. 19 tests execute each snippet *and* parse it, and require identical specs, which pins the parser's simulation of matplotlib (autoscale margins, the sticky zero under bars, inversion, twin axes) to what matplotlib really draws.
+  - **"Never executes" is tested, not assumed.** Security tests run 24 hostile inputs (`__import__('os').system(...)`, f-strings, decorators, walrus, `**kwargs` tricks) under a Python audit hook and assert that no exec, import, file-open or process event fires and no file is written. Another test scans the parser's own source for dynamic execution.
   - **Analysis uses all the data even when the chart is sampled.** Over 5,000 rows, the chart renders a deterministic sample, but stats like min, max, sums and date gaps come from every row. So a spike hidden between sampled points still counts.
   - **Derived values can't contradict their source.** Severity comes from an issue's continuous strength through fixed thresholds. The misleadingness score is a noisy-OR whose per-issue shares add up exactly to the total, because noisy-OR is additive in log space.
   - **The fix loop always terminates, and it explains itself.** Fixes run in a fixed order (strength, then rule id). Each fix is re-checked: one that doesn't remove its issue, or that brings back an issue an earlier fix removed, is undone, and the loop has a round limit. Any issue left unfixed is reported with the reason.

@@ -63,4 +63,6 @@ The web app's TypeScript types are **generated**. Pydantic exports JSON Schemas 
 
 ## Security note
 
-The matplotlib adapter reads code with Python's `ast` module and **never executes it**. Arbitrary user code could do anything, so parsing statically is what makes it safe to host the API publicly. The tradeoff is coverage: only a documented, tested subset of matplotlib is supported, and anything else produces an explicit warning.
+The API's matplotlib adapter (`chartlint.adapters.matplotlib_static`) reads code with Python's `ast` module and **never executes it**: data comes only from literals via `ast.literal_eval`, and any statement outside the documented subset is rejected with its line number. Arbitrary user code could do anything, so parsing statically is what makes it safe to host the API publicly. The tradeoff is coverage, which the CLI covers instead: `chartlint check script.py` runs the script on the user's own machine and inspects the live figures (`chartlint.adapters.matplotlib_figure`, which needs the optional `chartlint[matplotlib]` extra and is never imported by the API; the API's Docker image doesn't even install matplotlib).
+
+Both matplotlib adapters fill the same model of what's drawn (`adapters/_matplotlib_model.py`), and one builder turns it into a ChartSpec, so they can't interpret a chart differently. Tests execute snippets *and* parse them and require identical specs. Security tests run hostile inputs under a Python audit hook (PEP 578) and assert no exec, import, open or process events fire during parsing.
