@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { changeLabel, formatValue } from '@/lib/format'
@@ -58,5 +59,33 @@ describe('IssueList', () => {
     )
     expect(screen.getByText('Not fixed automatically.')).toBeInTheDocument()
     expect(screen.getByText(/no category field/)).toBeInTheDocument()
+  })
+})
+
+describe('IssueList selection', () => {
+  it('toggles the selected issue from its title', async () => {
+    const selections: (string | null)[] = []
+    const { rerender } = render(
+      <IssueList issues={[truncatedIssue]} fixes={[]} onSelect={(id) => selections.push(id)} />,
+    )
+    const button = screen.getByRole('button', { name: truncatedIssue.title })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    rerender(
+      <IssueList
+        issues={[truncatedIssue]}
+        fixes={[]}
+        selectedId={truncatedIssue.id}
+        onSelect={(id) => selections.push(id)}
+      />,
+    )
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(button)
+    expect(selections).toEqual([truncatedIssue.id, null])
+  })
+
+  it('renders plain titles when selection is off', () => {
+    render(<IssueList issues={[truncatedIssue]} fixes={[]} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

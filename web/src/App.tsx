@@ -1,5 +1,5 @@
 import { LoaderCircle, Play } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ChartComparison } from '@/components/chart-comparison'
 import { IssueList } from '@/components/issue-list'
@@ -38,7 +38,19 @@ const firstExample = EXAMPLES[0]
 export default function App() {
   const [text, setText] = useState(firstExample ? exampleText(firstExample) : '')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
+  const [selectedIssue, setSelectedIssue] = useState<string | null>(null)
   const inFlight = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    if (!selectedIssue) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setSelectedIssue(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [selectedIssue])
 
   const run = useCallback(async () => {
     inFlight.current?.abort()
@@ -47,6 +59,7 @@ export default function App() {
     setStatus({ kind: 'loading' })
     try {
       const result = await analyze(parseSpec(text), controller.signal)
+      setSelectedIssue(null)
       setStatus({ kind: 'done', result })
     } catch (error) {
       if (controller.signal.aborted) return
@@ -60,6 +73,7 @@ export default function App() {
 
   const result = status.kind === 'done' ? status.result : null
   const report = result?.report
+  const highlight = report?.issues.find((issue) => issue.id === selectedIssue)?.regions
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -150,7 +164,13 @@ export default function App() {
               {report && (
                 <>
                   <ScoreSummary score={report.score} issues={report.issues} />
-                  <IssueList issues={report.issues} fixes={report.fixes} unfixed={report.unfixed} />
+                  <IssueList
+                    issues={report.issues}
+                    fixes={report.fixes}
+                    unfixed={report.unfixed}
+                    selectedId={selectedIssue}
+                    onSelect={setSelectedIssue}
+                  />
                   {report.notices.length > 0 && (
                     <ul className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
                       {report.notices.map((notice, i) => (
@@ -178,6 +198,7 @@ export default function App() {
               <ChartComparison
                 original={result.original_vega_lite}
                 corrected={result.corrected_vega_lite ?? null}
+                highlight={highlight}
               />
             </CardContent>
           </Card>

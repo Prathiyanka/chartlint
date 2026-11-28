@@ -100,6 +100,19 @@ describe('Analysis', () => {
     })
   })
 
+  it('selects an issue to highlight it, and Escape clears it', async () => {
+    mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    const button = await screen.findByRole('button', {
+      name: "Bar chart y-axis doesn't start at zero",
+    })
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('shows an honest result with nothing to fix', async () => {
     mockFetch(200, honestResponse)
     render(<App />)

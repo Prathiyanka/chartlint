@@ -3,6 +3,7 @@ import { type PointerEvent, useCallback, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { VegaChart } from '@/components/vega-chart'
+import type { Region } from '@/lib/regions'
 import { cn } from '@/lib/utils'
 
 export type ComparisonMode = 'slider' | 'side-by-side'
@@ -20,6 +21,7 @@ function readMode(): ComparisonMode {
 interface ChartComparisonProps {
   original: Record<string, unknown>
   corrected: Record<string, unknown> | null
+  highlight?: readonly Region[]
 }
 
 /**
@@ -28,7 +30,7 @@ interface ChartComparisonProps {
  * Home/End, Page Up/Down) and screen readers; the pointer handlers only make dragging
  * anywhere on the chart work too.
  */
-export function ChartComparison({ original, corrected }: ChartComparisonProps) {
+export function ChartComparison({ original, corrected, highlight }: ChartComparisonProps) {
   const [mode, setModeState] = useState<ComparisonMode>(readMode)
   const setMode = useCallback((next: ComparisonMode) => {
     try {
@@ -43,7 +45,7 @@ export function ChartComparison({ original, corrected }: ChartComparisonProps) {
     return (
       <div className="space-y-3">
         <PaneLabel>Original</PaneLabel>
-        <VegaChart spec={original} label="Original chart" />
+        <VegaChart spec={original} label="Original chart" highlight={highlight} />
         <p className="text-sm text-muted-foreground">
           Nothing to correct: the chart has no fixable issues.
         </p>
@@ -89,16 +91,16 @@ export function ChartComparison({ original, corrected }: ChartComparisonProps) {
         </div>
       </div>
       {mode === 'slider' ? (
-        <SliderView original={original} corrected={corrected} />
+        <SliderView original={original} corrected={corrected} highlight={highlight} />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <PaneLabel>Original</PaneLabel>
-            <VegaChart spec={original} label="Original chart" />
+            <VegaChart spec={original} label="Original chart" highlight={highlight} />
           </div>
           <div className="space-y-2">
             <PaneLabel>Corrected</PaneLabel>
-            <VegaChart spec={corrected} label="Corrected chart" />
+            <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} />
           </div>
         </div>
       )}
@@ -122,9 +124,11 @@ function PaneLabel({ children, className }: { children: string; className?: stri
 function SliderView({
   original,
   corrected,
+  highlight,
 }: {
   original: Record<string, unknown>
   corrected: Record<string, unknown>
+  highlight?: readonly Region[]
 }) {
   const [position, setPosition] = useState(50)
   const frame = useRef<HTMLDivElement>(null)
@@ -169,14 +173,14 @@ function SliderView({
       >
         <div className="grid *:col-start-1 *:row-start-1">
           <div>
-            <VegaChart spec={original} label="Original chart" />
+            <VegaChart spec={original} label="Original chart" highlight={highlight} />
           </div>
           <div
             className="bg-card"
             data-testid="corrected-pane"
             style={{ clipPath: `inset(0 0 0 ${String(position)}%)` }}
           >
-            <VegaChart spec={corrected} label="Corrected chart" />
+            <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} />
           </div>
         </div>
         <div

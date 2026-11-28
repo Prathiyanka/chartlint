@@ -1,4 +1,4 @@
-import { ArrowRight, CircleAlert, CircleCheck, Wrench } from 'lucide-react'
+import { ArrowRight, CircleAlert, CircleCheck, Crosshair, Wrench } from 'lucide-react'
 
 import type {
   AppliedFix,
@@ -45,9 +45,18 @@ interface IssueListProps {
   issues: Issue[]
   fixes: AppliedFix[]
   unfixed?: UnfixedIssue[]
+  /** The issue whose regions are highlighted on the charts, if any. */
+  selectedId?: string | null
+  onSelect?: (issueId: string | null) => void
 }
 
-export function IssueList({ issues, fixes, unfixed = [] }: IssueListProps) {
+export function IssueList({
+  issues,
+  fixes,
+  unfixed = [],
+  selectedId = null,
+  onSelect,
+}: IssueListProps) {
   if (issues.length === 0) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -63,10 +72,40 @@ export function IssueList({ issues, fixes, unfixed = [] }: IssueListProps) {
       {issues.map((issue) => {
         const fix = fixFor.get(issue.id)
         const notFixed = unfixedFor.get(issue.id)
+        const selected = issue.id === selectedId
         return (
-          <li key={issue.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+          <li
+            key={issue.id}
+            data-selected={selected || undefined}
+            className="relative space-y-2 py-4 first:pt-0 last:pb-0 data-selected:before:absolute data-selected:before:inset-y-3 data-selected:before:-left-3 data-selected:before:w-0.5 data-selected:before:rounded-full data-selected:before:bg-highlight first:data-selected:before:top-0 last:data-selected:before:bottom-0"
+          >
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-medium">{issue.title}</h3>
+              <h3 className="text-sm font-medium">
+                {onSelect ? (
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    title={selected ? 'Hide on chart' : 'Show on chart'}
+                    className="group -mx-1 inline-flex items-start gap-1.5 rounded-md px-1 text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onClick={() => {
+                      onSelect(selected ? null : issue.id)
+                    }}
+                  >
+                    <Crosshair
+                      aria-hidden
+                      className={cn(
+                        'mt-0.5 size-3.5 shrink-0 transition-colors',
+                        selected
+                          ? 'text-highlight'
+                          : 'text-muted-foreground/60 group-hover:text-foreground',
+                      )}
+                    />
+                    <span className="underline-offset-4 group-hover:underline">{issue.title}</span>
+                  </button>
+                ) : (
+                  issue.title
+                )}
+              </h3>
               <SeverityBadge severity={issue.severity} />
             </div>
             <p className="text-sm text-pretty text-muted-foreground">{issue.explanation}</p>
