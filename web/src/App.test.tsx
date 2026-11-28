@@ -105,7 +105,7 @@ describe('Analysis', () => {
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
-    expect(screen.getByText('Nothing to fix.')).toBeInTheDocument()
+    expect(screen.getByText(/Nothing to correct/)).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Corrected chart' })).not.toBeInTheDocument()
   })
 

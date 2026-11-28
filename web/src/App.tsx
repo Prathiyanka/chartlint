@@ -1,16 +1,15 @@
 import { LoaderCircle, Play } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 
+import { ChartComparison } from '@/components/chart-comparison'
 import { IssueList } from '@/components/issue-list'
 import { ScoreSummary } from '@/components/score-summary'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-import { VegaChart } from '@/components/vega-chart'
 import { EXAMPLES, exampleText } from '@/examples'
 import { type AnalyzeResponse, ApiError, analyze } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 type Status =
   | { kind: 'idle' }
@@ -166,50 +165,24 @@ export default function App() {
         </div>
 
         {result && (
-          <div className="grid gap-6 md:grid-cols-2">
-            <ChartCard title="Original" description="As the author drew it.">
-              <VegaChart spec={result.original_vega_lite} label="Original chart" />
-            </ChartCard>
-            <ChartCard
-              title="Corrected"
-              description={
-                result.corrected_vega_lite ? 'With every fix applied.' : 'Nothing to fix.'
-              }
-              muted={!result.corrected_vega_lite}
-            >
-              {result.corrected_vega_lite ? (
-                <VegaChart spec={result.corrected_vega_lite} label="Corrected chart" />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  The original chart has no fixable issues.
-                </p>
-              )}
-            </ChartCard>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Original vs. corrected</CardTitle>
+              <CardDescription>
+                {result.corrected_vega_lite
+                  ? 'The corrected chart has every automatic fix applied.'
+                  : 'As the author drew it.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartComparison
+                original={result.original_vega_lite}
+                corrected={result.corrected_vega_lite ?? null}
+              />
+            </CardContent>
+          </Card>
         )}
       </main>
     </div>
-  )
-}
-
-function ChartCard({
-  title,
-  description,
-  muted = false,
-  children,
-}: {
-  title: string
-  description: string
-  muted?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <Card className={cn(muted && 'bg-muted/30')}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
   )
 }
