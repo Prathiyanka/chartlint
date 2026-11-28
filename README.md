@@ -5,19 +5,22 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: early development (Stage 1).** Paste Vega-Lite, then get each rule's verdict, a misleadingness score, automatic fixes, and the original and corrected charts side by side. Rules are being added one at a time. See the [roadmap](#roadmap).
+> **Status: early development (Stage 1).** Paste Vega-Lite, then get verdicts from 9 rules, a misleadingness score, automatic fixes, and the original and corrected charts side by side. The comparison slider and issue highlighting are next. See the [roadmap](#roadmap).
 
-## What it will catch
-| Rule | Why it misleads |
-|---|---|
-| Truncated y-axis on bar/area charts | Bar length encodes magnitude, so a non-zero baseline exaggerates differences |
-| Dual y-axes with mismatched scales | Two arbitrary scales can make any two series look correlated |
-| Uneven or non-monotonic time intervals | Equal spacing for unequal gaps distorts the rate of change |
-| Inverted axis | Flips the reader's sense of "up = more" |
-| Pie with too many slices, or not summing to 100% | People compare angles poorly, and parts that don't make a whole aren't a pie |
-| 3D effects / area-encoded values | Perspective and area scaling distort magnitude |
-| Extreme aspect ratio | Stretching or squashing exaggerates or flattens trends |
-| Missing axis labels or zero baseline | The reader can't tell what is being measured |
+## What it catches
+| Rule id | Catches | Why it misleads | Automatic fix |
+|---|---|---|---|
+| `truncated-y-axis` | Bar or area chart whose y-axis doesn't start at 0 | Bar length encodes magnitude, so a non-zero baseline exaggerates differences | Start the axis at 0 |
+| `truncated-x-axis` | The same, on horizontal bars | Same reason, rotated | Start the axis at 0 |
+| `dual-axis-mismatch` | Independent y-axes zoomed by very different amounts | Two arbitrary scales can make any two series look correlated | Start both axes at 0 |
+| `uneven-time-intervals` | Dates drawn as evenly spaced categories, or out of order | Equal spacing for unequal gaps distorts the rate of change | Use a time scale, or sort the dates |
+| `inverted-axis` | Upside-down y-axis, or time running right to left | Flips the reader's sense of "up = more" | Point the axis the usual way |
+| `pie-chart` | Too many slices, or percentages that don't sum to 100% | People compare angles poorly, and parts that don't make a whole aren't a pie | Redraw as a bar chart |
+| `area-encoding` | Marker radius (not area) proportional to the value | Area grows with the square, so differences look squared | Scale area with the value |
+| `extreme-aspect-ratio` | Line or area chart stretched too wide or too narrow | Stretching or squashing flattens or exaggerates trends | Resize the plot height |
+| `missing-axis-labels` | Hidden tick labels (worst over a non-zero baseline), or an untitled value axis | The reader can't tell what is measured, or where the axis starts | Show labels and a title |
+
+Every threshold, such as the maximum number of pie slices or the aspect-ratio band, is a rule setting that can be overridden per run. 3D effects aren't expressible in Vega-Lite, so they'll be checked when the image adapter arrives (Stage 2).
 
 ## Architecture
 
@@ -124,8 +127,8 @@ The response, trimmed:
    - ✅ Pie with too many slices, or not summing to 100%
    - ✅ Uneven or out-of-order time intervals
    - ✅ Dual y-axes with mismatched scales
-   - ⏳ Area-encoded values (size mapped to radius instead of area)
-   - ⏳ Truncated x-axis on horizontal bars
+   - ✅ Area-encoded values (size mapped to radius instead of area)
+   - ✅ Truncated x-axis on horizontal bars
    - ⏸ 3D effects, deferred to the image adapter (Stage 2), because Vega-Lite can't express 3D
 4. Fixer ✅, for the rules that exist. A fixer can decline, and the report then says why the issue wasn't fixed
 5. Vega-Lite adapter (minimal) ✅, then matplotlib
@@ -150,6 +153,8 @@ The response, trimmed:
   - The matplotlib adapter **parses code statically instead of executing it**, so the API is safe to host.
   - **Analysis uses all the data even when the chart is sampled.** Over 5,000 rows, the chart renders a deterministic sample, but stats like min, max, sums and date gaps come from every row. So a spike hidden between sampled points still counts.
   - **Derived values can't contradict their source.** Severity comes from an issue's continuous strength through fixed thresholds. The misleadingness score is a noisy-OR whose per-issue shares add up exactly to the total, because noisy-OR is additive in log space.
+  - **The fix loop always terminates, and it explains itself.** Fixes run in a fixed order (strength, then rule id). Each fix is re-checked: one that doesn't remove its issue, or that brings back an issue an earlier fix removed, is undone, and the loop has a round limit. Any issue left unfixed is reported with the reason.
+  - **Thresholds are data, not code.** Each rule declares a typed settings model, so tests and future what-if controls can move a threshold without editing the rule.
   - **Fixers can't bypass validation.** A fixer never returns a spec. It receives an editor whose only write method goes through the validated, provenance-aware edit path.
   - **The rendered original matches what the author saw.** The Vega-Lite compiler emits only authored values, so Vega-Lite recomputes defaults like "nice" axis rounding itself. The corrected chart emits the fixed values exactly.
   - **Types are generated from the backend, not written by hand.** Pydantic exports JSON Schemas, json-schema-to-typescript turns them into the frontend's types, and CI fails on drift.

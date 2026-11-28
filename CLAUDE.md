@@ -95,11 +95,11 @@ npm run check
 **Stage 1** (current):
 1. ✅ Monorepo scaffold, tooling, CI, README.
 2. ✅ ChartSpec and Issue schemas in `core/src/chartlint/spec/`. The design and decision log are in `docs/proposals/0001-chartspec-and-issue.md`, and the JSON Schemas are in `schemas/`.
-3. 🟡 Rule engine: the interfaces (approved), discovery, engine, settings and the bounded pipeline are done, and **one** rule is built end to end (`truncated-y-axis`, vertical bars and areas only). Rules are being added in this order, one commit each: inverted axis, missing axis labels, extreme aspect ratio, pie slices or sum, uneven time intervals, dual-axis mismatch, area encoding (size mapped to radius or length), and horizontal bars. **3D effects are deferred to the image adapter (Stage 2)**, because Vega-Lite can't express them. After all 8, stop and summarize before the UI work (comparison slider and issue highlighting).
-4. 🟡 Fixers: the one above is done, the rest come with their rules.
-5. 🟡 Adapters: a minimal Vega-Lite subset is done (see the `chartlint/adapters/vega_lite.py` docstring), so it will need extending for later rules. The matplotlib AST adapter comes after.
+3. ✅ Rule engine: the interfaces (approved 2026-11-27), discovery, engine, per-rule settings and the bounded, conflict-checked pipeline, plus 9 rules: `truncated-y-axis`, `truncated-x-axis`, `inverted-axis`, `missing-axis-labels`, `extreme-aspect-ratio`, `pie-chart`, `uneven-time-intervals`, `dual-axis-mismatch`, `area-encoding`. Shared truncation logic is in `rules/_truncation.py`. **3D effects are deferred to the image adapter (Stage 2)**, because Vega-Lite can't express them.
+4. ✅ Fixers: every rule has one. The pie fixer declines (`NotFixable`) without a category field or when there are extra label layers.
+5. 🟡 Adapters: a minimal Vega-Lite subset is done (see the `chartlint/adapters/vega_lite.py` docstring), including pie `stack: true` and `pow`/exponent-2 size scales (read as radius mapping). The matplotlib AST adapter comes after.
 6. 🟡 API: `POST /analyze` (Vega-Lite only so far) and `GET /rules` are done.
-7. 🟡 Web UI: the basic paste, analyze, side-by-side and issue-list flow is done. Still to come: the draggable comparison slider, region highlights, what-if controls with a live score, and the polish pass.
+7. 🟡 Web UI: the basic paste, analyze, side-by-side and issue-list flow is done, and unfixed issues show their reason. **Next, once the user OKs it after the rules summary:** the draggable comparison slider, region highlights, what-if controls with a live score, and the polish pass.
 8. Fixtures and tests, written alongside steps 3 to 5.
 
 **Stage 2+** (do NOT build yet, only keep the interfaces ready): a synthetic misleading-chart dataset with a classifier, the image adapter, the recommender, a GitHub Action, and an npm component library.
