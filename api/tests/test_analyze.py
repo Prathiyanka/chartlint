@@ -73,7 +73,7 @@ def test_unsupported_spec_is_a_422_with_code_and_path(client: TestClient) -> Non
 
 @pytest.mark.parametrize(
     ("body", "path"),
-    [({"spec": {}}, "vega_lite"), ({"vega_lite": {}, "max_rows": 1}, "max_rows")],
+    [({"spec": {}}, "spec"), ({"vega_lite": {}, "max_rows": 1}, "max_rows")],
 )
 def test_malformed_request_uses_the_same_error_shape(
     client: TestClient, body: dict[str, Any], path: str
@@ -174,3 +174,50 @@ def test_committed_api_schemas_are_up_to_date() -> None:
         path = SCHEMA_DIR / filename
         assert path.exists(), f"missing {path}; run: uv run python -m chartlint_api.schema"
         assert path.read_text(encoding="utf-8") == expected, f"{filename} is stale"
+
+
+MATPLOTLIB_BARS = """import matplotlib.pyplot as plt
+plt.bar(["Q1", "Q2"], [96, 99])
+plt.ylim(95, 100)
+plt.ylabel("Sales")
+"""
+
+
+def test_analyze_matplotlib_code(client: TestClient) -> None:
+    response = client.post("/analyze", json={"matplotlib": MATPLOTLIB_BARS})
+    assert response.status_code == 200
+    body = response.json()
+    assert [i["rule_id"] for i in body["report"]["issues"]] == ["truncated-y-axis"]
+    assert body["original_vega_lite"]["layer"][0]["encoding"]["y"]["scale"]["domain"] == [95, 100]
+    assert body["corrected_vega_lite"] is not None
+
+
+def test_unsupported_matplotlib_points_to_the_cli(client: TestClient) -> None:
+    code = "import numpy as np\nimport matplotlib.pyplot as plt\nplt.plot(np.arange(3))\n"
+    response = client.post("/analyze", json={"matplotlib": code})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["code"] == "unsupported"
+    assert detail["path"] == "line 1"
+    assert "chartlint check script.py" in detail["message"]
+
+
+def test_hostile_matplotlib_is_rejected_not_run(client: TestClient, tmp_path: Path) -> None:
+    sentinel = tmp_path / "pwned.txt"
+    code = f"__import__('os').system('echo x > {sentinel.as_posix()}')"
+    response = client.post("/analyze", json={"matplotlib": code})
+    assert response.status_code == 422
+    assert not sentinel.exists()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"vega_lite": {"mark": "bar"}, "matplotlib": "import matplotlib.pyplot as plt"},
+    ],
+)
+def test_exactly_one_input_is_required(client: TestClient, body: dict[str, Any]) -> None:
+    response = client.post("/analyze", json=body)
+    assert response.status_code == 422
+    assert "exactly one of vega_lite or matplotlib" in response.json()["detail"]["message"]

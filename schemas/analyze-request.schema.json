@@ -6,12 +6,33 @@
   "additionalProperties": false,
   "properties": {
     "vega_lite": {
-      "additionalProperties": {
-        "$ref": "#/$defs/JsonValue"
-      },
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
       "description": "A Vega-Lite spec with inline data.",
-      "title": "Vega Lite",
-      "type": "object"
+      "title": "Vega Lite"
+    },
+    "matplotlib": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "matplotlib code, read without running it (a documented subset; see chartlint.adapters.matplotlib_static). Give either this or vega_lite.",
+      "title": "Matplotlib"
     },
     "max_rows": {
       "default": 5000,
@@ -33,9 +54,6 @@
       "type": "object"
     }
   },
-  "required": [
-    "vega_lite"
-  ],
   "title": "AnalyzeRequest",
   "type": "object"
 }

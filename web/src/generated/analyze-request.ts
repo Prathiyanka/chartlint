@@ -6,9 +6,13 @@ export interface AnalyzeRequest {
   /**
    * A Vega-Lite spec with inline data.
    */
-  vega_lite: {
+  vega_lite?: {
     [k: string]: JsonValue
-  }
+  } | null
+  /**
+   * matplotlib code, read without running it (a documented subset; see chartlint.adapters.matplotlib_static). Give either this or vega_lite.
+   */
+  matplotlib?: string | null
   /**
    * Row cap for rendering. Analysis always uses the full data.
    */

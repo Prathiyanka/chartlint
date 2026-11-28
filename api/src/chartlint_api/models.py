@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from chartlint.analysis import SettingInfo
 from chartlint.spec import DEFAULT_MAX_ROWS, AnalysisReport
@@ -15,7 +15,16 @@ MAX_ROWS_LIMIT = 50_000
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    vega_lite: dict[str, JsonValue] = Field(description="A Vega-Lite spec with inline data.")
+    vega_lite: dict[str, JsonValue] | None = Field(
+        default=None, description="A Vega-Lite spec with inline data."
+    )
+    matplotlib: str | None = Field(
+        default=None,
+        description=(
+            "matplotlib code, read without running it (a documented subset; see "
+            "chartlint.adapters.matplotlib_static). Give either this or vega_lite."
+        ),
+    )
     max_rows: int = Field(
         default=DEFAULT_MAX_ROWS,
         ge=2,
@@ -29,6 +38,12 @@ class AnalyzeRequest(BaseModel):
             "/rules). Unknown rules or settings, or invalid values, are rejected."
         ),
     )
+
+    @model_validator(mode="after")
+    def _one_input(self) -> AnalyzeRequest:
+        if (self.vega_lite is None) == (self.matplotlib is None):
+            raise ValueError("give exactly one of vega_lite or matplotlib")
+        return self
 
 
 class _Response(BaseModel):

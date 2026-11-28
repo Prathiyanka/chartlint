@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
 import chartlint
-from chartlint.adapters import AdapterError, parse_vega_lite, to_vega_lite
+from chartlint.adapters import AdapterError, parse_matplotlib, parse_vega_lite, to_vega_lite
 from chartlint.analysis import RuleEngine, RuleError, describe_settings, run_pipeline
 from chartlint_api.config import ApiConfig
 from chartlint_api.limits import BodySizeLimit
@@ -95,7 +95,10 @@ def create_app(engine: RuleEngine | None = None, config: ApiConfig | None = None
     )
     def analyze(request: AnalyzeRequest) -> AnalyzeResponse | JSONResponse:
         try:
-            parsed = parse_vega_lite(request.vega_lite, max_rows=request.max_rows)
+            if request.matplotlib is not None:
+                parsed = parse_matplotlib(request.matplotlib, max_rows=request.max_rows)
+            else:
+                parsed = parse_vega_lite(request.vega_lite, max_rows=request.max_rows)
         except AdapterError as exc:
             return _error(422, exc.code, exc.message, exc.path)
         engine = rules
