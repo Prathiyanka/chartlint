@@ -25,6 +25,9 @@ y-axis at zero, when it isn't meaningful or can't be done faithfully:
   first value then means nothing, or flips sign),
 * the series don't share one x field, a layer splits its series by color, or there are
   layers ChartLint doesn't model,
+
+(Aggregated series are fine: adapters aggregate before building the spec, so the dataset
+already holds the drawn values, and the indexed layer draws them without re-aggregating.)
 * the data is a sample of a larger dataset, so the full-data statistics of the indexed
   values couldn't be kept truthful.
 
@@ -49,6 +52,7 @@ from chartlint.spec import (
     FieldType,
     Issue,
     Layer,
+    Legend,
     Mark,
     MarkType,
     Resolve,
@@ -72,6 +76,8 @@ class DualAxisMismatchSettings(RuleSettings):
 
 
 INDEX_BASE = 100.0
+INDEX_AXIS_TITLE = "Index (first value = 100)"
+LEGEND_TITLE = "Series (indexed)"
 
 
 @dataclass(frozen=True)
@@ -200,8 +206,6 @@ def _index(spec: ChartSpec, axes: list[_Axis]) -> _Indexed | str:
         return "the series don't share one x field"
     if any(layer.encoding.color is not None for layer in spec.layers):
         return "a layer splits its series by color"
-    if any(a.enc.aggregate is not None for a in axes):
-        return "a series is aggregated when drawn, so its drawn values aren't in the data"
 
     x_values = spec.data.columns[x.field]
     order = sorted(range(len(x_values)), key=lambda r: _x_key(x_values[r], x.type, r))
@@ -244,10 +248,13 @@ def _index(spec: ChartSpec, axes: list[_Axis]) -> _Indexed | str:
                 field=index_col,
                 type=FieldType.QUANTITATIVE,
                 scale=Scale(domain=(stats.min, stats.max), zero=False),
-                axis=Axis(title=f"Index (first value = {INDEX_BASE:g})", grid=True),
+                axis=Axis(title=INDEX_AXIS_TITLE, grid=True),
             ),
             color=FieldEncoding(
-                field=series_col, type=FieldType.NOMINAL, scale=Scale(categories=tuple(names))
+                field=series_col,
+                type=FieldType.NOMINAL,
+                scale=Scale(categories=tuple(names)),
+                legend=Legend(title=LEGEND_TITLE),
             ),
         ),
     )

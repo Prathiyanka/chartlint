@@ -18,6 +18,7 @@ from chartlint.spec import (
     FieldProvenance,
     FieldType,
     Layer,
+    Legend,
     Mark,
     MarkType,
     Resolve,
@@ -205,7 +206,19 @@ def test_fix_indexes_both_series_on_one_shared_axis() -> None:
     assert y.axis is not None
     assert y.axis.title == "Index (first value = 100)"
     assert (color.field, color.scale.categories) == ("series", ("Revenue", "Headcount"))
+    assert color.legend == Legend(title="Series (indexed)")
     assert fixed.layers[0].encoding.x == chart().layers[0].encoding.x
+
+
+def test_aggregated_series_are_indexed_from_their_drawn_values() -> None:
+    # The dataset holds one row per drawn mark, so an aggregate needs no special case.
+    spec = replace_at(chart(), "/layers/1/encoding/y/aggregate", "sum")[0]
+    fixed, applied = _fix(spec)
+    assert applied.description.startswith("Index Revenue and Headcount")
+    assert fixed.data.columns["index"] == (100.0, 100.0, 120.0, 101.0, 150.0, 103.0)
+    y = fixed.layers[0].encoding.y
+    assert y is not None
+    assert y.aggregate is None  # already-drawn values aren't aggregated again
 
 
 def test_index_uses_the_first_value_in_x_order_not_row_order() -> None:
@@ -291,10 +304,6 @@ def _sampled() -> ChartSpec:
             replace_at(chart(), "/layers/1/encoding/x/field", "revenue")[0],
             "the series don't share one x field",
         ),
-        (
-            replace_at(chart(), "/layers/1/encoding/y/aggregate", "sum")[0],
-            "a series is aggregated when drawn",
-        ),
     ],
 )
 def test_unindexable_charts_fall_back(spec: ChartSpec, reason: str) -> None:
@@ -360,6 +369,8 @@ def test_vega_lite_dual_axis_round_trip() -> None:
     (layer,) = compiled["layer"]
     assert layer["encoding"]["color"]["field"] == "series"
     assert layer["encoding"]["y"]["scale"] == {"domain": [100, 120], "zero": False}
+    assert layer["encoding"]["y"]["axis"]["title"] == "Index (first value = 100)"
+    assert layer["encoding"]["color"]["legend"] == {"title": "Series (indexed)"}
     assert ENGINE.analyze(parse_vega_lite(compiled).spec) == []
 
 
