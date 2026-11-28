@@ -33,7 +33,7 @@ from chartlint.spec.data import (
     TemporalStats,
     parse_iso_ms,
 )
-from chartlint.spec.edit import Change, replace_at
+from chartlint.spec.edit import Change, replace_at, replace_many
 from chartlint.spec.issue import (
     SEVERITY_THRESHOLDS,
     AxisRegion,
@@ -102,6 +102,7 @@ __all__ = [
     "ValueSource",
     "parse_iso_ms",
     "replace_at",
+    "replace_many",
     "score_issues",
     "severity_for",
 ]

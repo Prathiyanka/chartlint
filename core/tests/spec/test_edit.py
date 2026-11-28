@@ -2,7 +2,8 @@ import pytest
 from pydantic import ValidationError
 
 from chartlint.spec.chart import ChartSpec, Mark, MarkType
-from chartlint.spec.edit import replace_at
+from chartlint.spec.data import Dataset
+from chartlint.spec.edit import replace_at, replace_many
 from chartlint.spec.pointer import PointerError, resolve_pointer
 from chartlint.spec.provenance import FieldProvenance, ValueSource
 
@@ -141,3 +142,39 @@ def test_dropping_a_dual_axis_layers_y_is_rejected(dual_axis_spec: ChartSpec) ->
     # A line layer can't lose y; the required-channel check rejects it first.
     with pytest.raises(ValidationError, match=r"line mark requires channels \['y'\]"):
         replace_at(dual_axis_spec, "/layers/1/encoding/y", None)
+
+
+# --- replace_many ---------------------------------------------------------------------
+
+
+def test_replace_many_validates_only_the_result(bar_spec: ChartSpec) -> None:
+    y = bar_spec.layers[0].encoding.y
+    x = bar_spec.layers[0].encoding.x
+    assert x is not None
+    assert y is not None
+    renamed = bar_spec.layers[0].model_copy(
+        update={
+            "encoding": bar_spec.layers[0].encoding.model_copy(
+                update={"y": y.model_copy(update={"field": "value"})}
+            )
+        }
+    )
+    data = Dataset(columns={x.field: bar_spec.data.columns[x.field], "value": (1.0, 2.0, 3.0)})
+    with pytest.raises(ValidationError):  # either edit alone breaks the field reference
+        replace_at(bar_spec, "/data", data)
+    edited, changes = replace_many(bar_spec, {"/data": data, "/layers": (renamed,)})
+    assert [c.path for c in changes] == ["/data", "/layers"]
+    assert edited.provenance_of("/data/columns/value") == FIXED
+    assert edited.provenance_of("/layers/0/encoding/y/field") == FIXED
+    assert_no_dangling_provenance(edited)
+
+
+def test_replace_many_rejects_overlapping_pointers(bar_spec: ChartSpec) -> None:
+    with pytest.raises(ValueError, match="overlap"):
+        replace_many(bar_spec, {"/layers/0": bar_spec.layers[0], DOMAIN: (0.0, 1.0)})
+
+
+def test_replace_many_no_op_keeps_the_spec(bar_spec: ChartSpec) -> None:
+    edited, changes = replace_many(bar_spec, {DOMAIN: (95.0, 100.0)})
+    assert edited is bar_spec
+    assert changes[0].before == changes[0].after

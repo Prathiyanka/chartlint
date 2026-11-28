@@ -19,10 +19,18 @@ automatically (see :mod:`chartlint.analysis.registry`), so there's no central li
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from chartlint.spec import Change, ChartSpec, Issue, JsonPointer, ValueSource, replace_at
+from chartlint.spec import (
+    Change,
+    ChartSpec,
+    Issue,
+    JsonPointer,
+    ValueSource,
+    replace_at,
+    replace_many,
+)
 from chartlint.spec._base import StrictModel
 
 _RULE_ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
@@ -68,6 +76,11 @@ class SpecEditor:
         self._spec, change = replace_at(self._spec, pointer, value, source=ValueSource.FIXED)
         if change.before != change.after:
             self._changes.append(change)
+
+    def set_many(self, edits: Mapping[JsonPointer, object]) -> None:
+        """Set several values at once, validating only the result. Pointers can't overlap."""
+        self._spec, changes = replace_many(self._spec, edits, source=ValueSource.FIXED)
+        self._changes.extend(c for c in changes if c.before != c.after)
 
 
 type FixResult = str | NotFixable

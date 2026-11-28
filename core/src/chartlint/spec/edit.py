@@ -10,6 +10,8 @@ Fixers and what-if controls must edit specs through this function so that:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import JsonValue
 from pydantic_core import to_jsonable_python
 
@@ -41,22 +43,50 @@ def replace_at(
     ``PointerError`` if the path doesn't exist, and ``ValidationError`` if the result
     is invalid. The input spec is never modified.
     """
-    tokens = split_pointer(pointer)
-    if not tokens or tokens[0] in _NOT_EDITABLE:
-        raise ValueError(f"{pointer!r} is not an editable chart path")
+    updated, (change,) = replace_many(spec, {pointer: value}, source=source)
+    return updated, change
 
-    before = to_jsonable_python(resolve_pointer(spec, pointer))
-    if before == to_jsonable_python(value):
-        return spec, Change(path=pointer, before=before, after=before)
 
-    tree = set_at(spec.model_dump(), tokens, value)
+def replace_many(
+    spec: ChartSpec,
+    edits: Mapping[JsonPointer, object],
+    *,
+    source: ValueSource = ValueSource.FIXED,
+) -> tuple[ChartSpec, tuple[Change, ...]]:
+    """Apply several edits at once, validating only the final spec.
+
+    Use it when no single edit is valid on its own, e.g. replacing the data and the
+    layers that reference it together. Pointers must not overlap (one inside another).
+    Provenance and change records work exactly as in :func:`replace_at`, with one
+    ``Change`` per pointer, in the order given. No-op edits are returned with
+    ``before == after`` and leave provenance alone.
+    """
+    pointers = list(edits)
+    for i, a in enumerate(pointers):
+        tokens = split_pointer(a)
+        if not tokens or tokens[0] in _NOT_EDITABLE:
+            raise ValueError(f"{a!r} is not an editable chart path")
+        for b in pointers[i + 1 :]:
+            if is_within(a, b) or is_within(b, a):
+                raise ValueError(f"edits {a!r} and {b!r} overlap")
+
+    befores = {p: to_jsonable_python(resolve_pointer(spec, p)) for p in pointers}
+    changed = [p for p in pointers if befores[p] != to_jsonable_python(edits[p])]
+    if not changed:
+        return spec, tuple(Change(path=p, before=befores[p], after=befores[p]) for p in pointers)
+
+    tree: object = spec.model_dump()
+    provenance = dict(spec.meta.provenance)
+    for pointer in changed:
+        tree = set_at(tree, split_pointer(pointer), edits[pointer])
+        provenance = {k: v for k, v in provenance.items() if not is_within(k, pointer)}
+        if edits[pointer] is not None:
+            provenance[pointer] = FieldProvenance(source=source)
     assert isinstance(tree, dict)
-
-    provenance = {k: v for k, v in spec.meta.provenance.items() if not is_within(k, pointer)}
-    if value is not None:
-        provenance[pointer] = FieldProvenance(source=source)
     tree["meta"] = {**tree["meta"], "provenance": provenance}
 
     updated = ChartSpec.model_validate(tree)
-    after = to_jsonable_python(resolve_pointer(updated, pointer))
-    return updated, Change(path=pointer, before=before, after=after)
+    return updated, tuple(
+        Change(path=p, before=befores[p], after=to_jsonable_python(resolve_pointer(updated, p)))
+        for p in pointers
+    )

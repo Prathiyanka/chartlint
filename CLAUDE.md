@@ -34,7 +34,7 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 1. Create `core/src/chartlint/rules/<snake_name>.py` with `check` and optional `fix` functions, and a module-level `RULE = Rule(...)`. That's it: `discover_rules()` picks it up. `_`-prefixed modules are helpers and are skipped.
    - **Thresholds never get hard-coded.** Put them in a `class <Name>Settings(RuleSettings)` in the same module and pass `defaults=<Name>Settings()`. Rules with no thresholds use `NoSettings`.
 2. Issue ids use `issue_id(rule_id, layer, channel)`. Set `strength` (0 to 1, continuous) and `confidence` (from `spec.confidence_of`). Put structured numbers in `evidence`, including `"layer"` so the fixer can find its target.
-3. The fixer recomputes from `editor.spec` (don't trust stale evidence numbers) and writes only via `editor.set(pointer, value)`. When it can't fix an instance, it returns `NotFixable("reason the user will read")`. It never returns `None`.
+3. The fixer recomputes from `editor.spec` (don't trust stale evidence numbers) and writes only via `editor.set(pointer, value)` (or `editor.set_many({...})` when edits are only valid together). When it can't fix an instance, it returns `NotFixable("reason the user will read")`. It never returns `None`.
 4. Tests go in `core/tests/rules/test_<snake_name>.py` and cover misleading cases, honest cases, edge cases, strength behavior, settings overrides, purity, and a fix-then-reanalyze round-trip (`chartlint.testing.assert_round_trip`). `core/src/chartlint/rules/truncated_y_axis.py` is the reference.
 
 ## Repo layout
@@ -53,7 +53,7 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 - **Passthrough is for rendering only.** Rules must never read `vl_passthrough` or `vl_unmodeled_layers`.
 - **One rule per module** in `core/src/chartlint/rules/`, each defining `RULE`. Discovery is a pure scan with no global registry, so tests build engines from any rule list: `RuleEngine([RULE])`.
 - **Rules judge drawn values.** The Vega-Lite adapter aggregates the full data before sampling, so the dataset holds one row per mark, for example `sum_sales`.
-- **Fixers can't return specs.** They get a `SpecEditor`, whose `set()` calls `replace_at`.
+- **Fixers can't return specs.** They get a `SpecEditor`, whose `set()` calls `replace_at` and `set_many()` calls `replace_many` (one validation for several non-overlapping edits).
 - **The compiler (`to_vega_lite`) emits only authored values** (explicit or fixed provenance). Computed values (default or inferred) are left out, so Vega-Lite recomputes them exactly as it did for the original.
 - **Every rule and fixer has tests**, run against a *misleading* fixture and an *honest* fixture. Every fix also gets a fix-then-reanalyze test that asserts the issue is gone.
 - **matplotlib adapter:** static AST parsing only. **Never execute user code.** Unsupported constructs produce explicit warnings.
