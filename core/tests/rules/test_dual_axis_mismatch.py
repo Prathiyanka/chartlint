@@ -9,6 +9,7 @@ from chartlint.analysis import NotFixable, RuleEngine, discover_rules, run_pipel
 from chartlint.rules import dual_axis_mismatch
 from chartlint.rules.dual_axis_mismatch import RULE
 from chartlint.spec import (
+    AppliedFix,
     Axis,
     ChartSpec,
     Dataset,
@@ -27,6 +28,7 @@ from chartlint.spec import (
     SourceKind,
     SpecMeta,
     ValueSource,
+    replace_at,
 )
 from chartlint.testing import assert_round_trip, fix_one, only_issue
 
@@ -59,7 +61,7 @@ def chart(
     *,
     independent: bool = True,
     right_scale: ScaleType | None = None,
-    revenue: tuple[float, ...] = (10.0, 12.0, 15.0),
+    revenue: tuple[float | None, ...] = (10.0, 12.0, 15.0),
     headcount: tuple[float, ...] = (100.0, 101.0, 103.0),
 ) -> ChartSpec:
     return ChartSpec(
@@ -174,26 +176,137 @@ def test_check_is_pure() -> None:
 # --- fix ------------------------------------------------------------------------------
 
 
-def test_fix_starts_every_axis_at_zero() -> None:
-    spec = chart(left=(8, 16))
-    fixed, applied = fix_one(ENGINE, spec, only_issue(ENGINE, spec))
-    assert applied.description == "Start both y-axes at zero"
-    domains = [layer.encoding.y.scale.domain for layer in fixed.layers if layer.encoding.y]
-    assert domains == [(0, 16), (0, 104)]
-    assert {c.path for c in applied.changes} == {
-        "/layers/0/encoding/y/scale/domain",
-        "/layers/0/encoding/y/scale/zero",
-        "/layers/1/encoding/y/scale/domain",
-        "/layers/1/encoding/y/scale/zero",
+def _fix(spec: ChartSpec) -> tuple[ChartSpec, AppliedFix]:
+    return fix_one(ENGINE, spec, only_issue(ENGINE, spec))
+
+
+def _y_domains(spec: ChartSpec) -> list[tuple[float, float] | None]:
+    return [layer.encoding.y.scale.domain for layer in spec.layers if layer.encoding.y]
+
+
+def test_fix_indexes_both_series_on_one_shared_axis() -> None:
+    fixed, applied = _fix(chart())
+    assert applied.description == (
+        "Index Revenue and Headcount to 100 at their first value and plot them on one shared y-axis"
+    )
+    assert [c.path for c in applied.changes] == ["/data", "/layers", "/resolve"]
+    assert fixed.resolve == Resolve()
+    assert fixed.data.columns == {
+        "year": ("2020-01-01",) * 2 + ("2021-01-01",) * 2 + ("2022-01-01",) * 2,
+        "series": ("Revenue", "Headcount") * 3,
+        "index": (100.0, 100.0, 120.0, 101.0, 150.0, 103.0),
     }
+    (layer,) = fixed.layers
+    assert layer.mark.type is MarkType.LINE
+    y, color = layer.encoding.y, layer.encoding.color
+    assert y is not None
+    assert color is not None
+    assert (y.field, y.scale.domain, y.scale.zero) == ("index", (100, 150), False)
+    assert y.axis is not None
+    assert y.axis.title == "Index (first value = 100)"
+    assert (color.field, color.scale.categories) == ("series", ("Revenue", "Headcount"))
+    assert fixed.layers[0].encoding.x == chart().layers[0].encoding.x
+
+
+def test_index_uses_the_first_value_in_x_order_not_row_order() -> None:
+    spec = chart().model_copy(
+        update={
+            "data": Dataset(
+                columns={
+                    "year": ("2022-01-01", "2020-01-01", "2021-01-01"),
+                    "revenue": (15.0, 10.0, 12.0),
+                    "headcount": (103.0, 100.0, 101.0),
+                }
+            )
+        }
+    )
+    fixed, _ = _fix(spec)
+    assert fixed.data.columns["index"][:2] == (150.0, 103.0)  # row order is kept
+
+
+def test_index_skips_missing_first_values() -> None:
+    fixed, _ = _fix(chart(revenue=(None, 10.0, 15.0)))
+    assert fixed.data.columns["index"] == (None, 100.0, 100.0, 101.0, 150.0, 103.0)
+
+
+def test_duplicate_series_names_fall_back_to_field_names() -> None:
+    spec = replace_at(chart(), "/layers/1/encoding/y/axis/title", "Revenue")[0]
+    _, applied = _fix(spec)
+    assert "Revenue (revenue) and Revenue (headcount)" in applied.description
+
+
+# --- fix: fallback to zero ------------------------------------------------------------
+
+
+def test_zero_first_value_falls_back_to_zero_based_axes() -> None:
+    fixed, applied = _fix(chart(revenue=(0.0, 12.0, 15.0)))
+    assert applied.description == (
+        "Start both y-axes at zero (indexing isn't possible: Revenue starts at 0, and "
+        "indexing needs a positive first value)"
+    )
+    assert fixed.resolve.y == "independent"
+    assert _y_domains(fixed) == [(0, 16), (0, 104)]
+
+
+def test_series_that_crosses_zero_falls_back() -> None:
+    _, applied = _fix(chart(left=(-16, 16), revenue=(5.0, -3.0, 15.0)))
+    assert applied.description.endswith("(indexing isn't possible: Revenue crosses zero)")
+
+
+def test_negative_series_falls_back() -> None:
+    spec = chart(
+        left=(-16, 0), right=(-104, -99), revenue=(-10, -12, -15), headcount=(-100, -101, -103)
+    )
+    fixed, applied = _fix(spec)
+    assert "Revenue starts at -10" in applied.description
+    assert _y_domains(fixed) == [(-16, 0), (-104, 0)]
+
+
+def _sampled() -> ChartSpec:
+    spec = chart()
+    data = Dataset.from_columns(
+        {
+            "year": ["2020-01-01", "2020-06-01", "2021-01-01", "2022-01-01"],
+            "revenue": [10.0, 11.0, 12.0, 15.0],
+            "headcount": [100.0, 100.5, 101.0, 103.0],
+        },
+        max_rows=3,
+    )
+    return ChartSpec.model_validate({**spec.model_dump(), "data": data.model_dump()})
+
+
+@pytest.mark.parametrize(
+    ("spec", "reason"),
+    [
+        (_sampled(), "the chart shows a sample of a larger dataset"),
+        (
+            replace_at(
+                chart(),
+                "/layers/0/encoding/color",
+                FieldEncoding(field="year", type=FieldType.NOMINAL),
+            )[0],
+            "a layer splits its series by color",
+        ),
+        (
+            replace_at(chart(), "/layers/1/encoding/x/field", "revenue")[0],
+            "the series don't share one x field",
+        ),
+        (
+            replace_at(chart(), "/layers/1/encoding/y/aggregate", "sum")[0],
+            "a series is aggregated when drawn",
+        ),
+    ],
+)
+def test_unindexable_charts_fall_back(spec: ChartSpec, reason: str) -> None:
+    fixed, applied = _fix(spec)
+    assert applied.description.startswith("Start both y-axes at zero")
+    assert reason in applied.description
+    assert fixed.resolve.y == "independent"
 
 
 def test_fix_extends_a_clipped_axis_to_the_data() -> None:
-    spec = chart(right=(99, 102))  # headcount reaches 103
-    fixed, _ = fix_one(ENGINE, spec, only_issue(ENGINE, spec))
-    y = fixed.layers[1].encoding.y
-    assert y is not None
-    assert y.scale.domain == (0, 103)
+    fixed, _ = _fix(chart(right=(99, 102), revenue=(0.0, 12.0, 15.0)))  # headcount reaches 103
+    assert _y_domains(fixed)[1] == (0, 103)
 
 
 @pytest.mark.parametrize(
@@ -201,19 +314,22 @@ def test_fix_extends_a_clipped_axis_to_the_data() -> None:
     [
         chart(),
         chart(left=(8, 16)),
-        chart(right=(104, 99)),  # descending stays descending
+        chart(right=(104, 99)),
+        chart(revenue=(0.0, 12.0, 15.0)),
+        chart(revenue=(0.0, 12.0, 15.0), right=(104, 99)),  # descending stays descending
         chart(
             left=(-16, 0), right=(-104, -99), revenue=(-10, -12, -15), headcount=(-100, -101, -103)
         ),
+        _sampled(),
     ],
 )
 def test_fix_then_reanalyze_is_clean(spec: ChartSpec) -> None:
     assert_round_trip(ENGINE, spec)
 
 
-def test_fix_refuses_when_axes_already_start_at_zero() -> None:
+def test_fix_refuses_a_stale_issue() -> None:
     issue = only_issue(ENGINE, chart())
-    assert isinstance(ENGINE.fix(chart(right=(0, 104)), issue), NotFixable)
+    assert isinstance(ENGINE.fix(chart(independent=False), issue), NotFixable)
 
 
 def test_vega_lite_dual_axis_round_trip() -> None:
@@ -240,8 +356,10 @@ def test_vega_lite_dual_axis_round_trip() -> None:
     assert [f.rule_id for f in report.fixes] == ["dual-axis-mismatch"]
     assert report.corrected is not None
     compiled: Any = to_vega_lite(report.corrected)
-    assert compiled["resolve"] == {"scale": {"y": "independent"}}
-    assert compiled["layer"][1]["encoding"]["y"]["scale"]["zero"] is True
+    assert "resolve" not in compiled
+    (layer,) = compiled["layer"]
+    assert layer["encoding"]["color"]["field"] == "series"
+    assert layer["encoding"]["y"]["scale"] == {"domain": [100, 120], "zero": False}
     assert ENGINE.analyze(parse_vega_lite(compiled).spec) == []
 
 

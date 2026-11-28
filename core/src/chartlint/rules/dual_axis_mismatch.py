@@ -15,9 +15,21 @@ one chart at all is a judgment call, so the rule doesn't make it.
 
 **Strength** rises linearly from 0 at ``min_mismatch`` to 1 at a total mismatch.
 
-The fix starts every independent y-axis at zero. Then each line's height is
-proportional to its value, and the remaining comparison between the two series is
-honest about relative change.
+**The fix indexes the series.** Each series is divided by its first value (in x order)
+and multiplied by 100, and all of them are drawn as lines on one shared y-axis, colored by
+series. Then a 1% change looks the same in every series, and the author has no scale left
+to choose. Indexing is declined, and the fix falls back to starting every independent
+y-axis at zero, when it isn't meaningful or can't be done faithfully:
+
+* a series' first value is zero or negative, or the series crosses zero (a ratio to the
+  first value then means nothing, or flips sign),
+* the series don't share one x field, a layer splits its series by color, or there are
+  layers ChartLint doesn't model,
+* the data is a sample of a larger dataset, so the full-data statistics of the indexed
+  values couldn't be kept truthful.
+
+The fallback keeps each line's height proportional to its value, which is honest though
+less readable. The fix's description says which of the two was applied, and why.
 """
 
 from __future__ import annotations
@@ -28,12 +40,22 @@ from pydantic import Field
 
 from chartlint.analysis import NotFixable, Rule, RuleSettings, SpecEditor, issue_id
 from chartlint.spec import (
+    Axis,
     AxisRegion,
     ChartSpec,
+    Dataset,
+    Encoding,
     FieldEncoding,
     FieldType,
     Issue,
+    Layer,
+    Mark,
+    MarkType,
+    Resolve,
+    Scalar,
+    Scale,
     ScaleType,
+    parse_iso_ms,
 )
 from chartlint.spec.pointer import join_pointer
 
@@ -41,7 +63,15 @@ RULE_ID = "dual-axis-mismatch"
 
 
 class DualAxisMismatchSettings(RuleSettings):
-    min_mismatch: float = Field(default=0.2, ge=0, lt=1)
+    min_mismatch: float = Field(
+        default=0.2,
+        ge=0,
+        lt=1,
+        description="How different the two axes' zoom must be before it's flagged (0 to 1).",
+    )
+
+
+INDEX_BASE = 100.0
 
 
 @dataclass(frozen=True)
@@ -133,12 +163,101 @@ def check(spec: ChartSpec, settings: DualAxisMismatchSettings) -> list[Issue]:
     ]
 
 
-def fix(editor: SpecEditor, issue: Issue, settings: DualAxisMismatchSettings) -> str | NotFixable:
-    """Extend every independent y-axis to zero, keeping the far end and the direction."""
-    axes = [a for a in _axes(editor.spec) if not _includes_zero(a)]
-    if not axes:
-        return NotFixable("The chart changed since this issue was found.")
+@dataclass(frozen=True)
+class _Indexed:
+    data: Dataset
+    layer: Layer
+    names: tuple[str, ...]
+
+
+def _x_key(value: Scalar, field_type: FieldType, row: int) -> tuple[float, int]:
+    """Sort key for "first in x order": time or number when possible, else row order."""
+    if isinstance(value, str) and field_type is FieldType.TEMPORAL:
+        ms = parse_iso_ms(value)
+        if ms is not None:
+            return (ms, row)
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return (float(value), row)
+    return (float(row), row)
+
+
+def _unique(name: str, taken: set[str]) -> str:
+    while name in taken:
+        name += "_"
+    taken.add(name)
+    return name
+
+
+def _index(spec: ChartSpec, axes: list[_Axis]) -> _Indexed | str:
+    """Build the indexed one-axis chart, or return why indexing isn't possible."""
+    if spec.data.is_sampled:
+        return "the chart shows a sample of a larger dataset"
+    if spec.vl_unmodeled_layers or len(axes) != len(spec.layers):
+        return "the chart has layers that aren't series on the two axes"
+    xs = [layer.encoding.x for layer in spec.layers]
+    x = xs[0]
+    if x is None or any(other is None or other.field != x.field for other in xs):
+        return "the series don't share one x field"
+    if any(layer.encoding.color is not None for layer in spec.layers):
+        return "a layer splits its series by color"
+    if any(a.enc.aggregate is not None for a in axes):
+        return "a series is aggregated when drawn, so its drawn values aren't in the data"
+
+    x_values = spec.data.columns[x.field]
+    order = sorted(range(len(x_values)), key=lambda r: _x_key(x_values[r], x.type, r))
+    names: list[str] = []
+    indexed: list[list[float | None]] = []
     for axis in axes:
+        values = spec.data.columns[axis.enc.field]
+        numeric = spec.data.stats[axis.enc.field].numeric
+        first = next((values[r] for r in order if values[r] is not None), None)
+        if numeric is None or not isinstance(first, int | float):
+            return f"{axis.name} has no numeric values"
+        if first <= 0:
+            return f"{axis.name} starts at {first:g}, and indexing needs a positive first value"
+        if numeric.min < 0:
+            return f"{axis.name} crosses zero"
+        names.append(axis.name)
+        indexed.append(
+            [None if not isinstance(v, int | float) else v / first * INDEX_BASE for v in values]
+        )
+    if len(set(names)) < len(names):
+        names = [f"{n} ({a.enc.field})" for n, a in zip(names, axes, strict=True)]
+
+    taken = {x.field}
+    series_col, index_col = _unique("series", taken), _unique("index", taken)
+    rows = range(len(x_values))
+    data = Dataset(
+        columns={
+            x.field: tuple(x_values[r] for r in rows for _ in axes),
+            series_col: tuple(name for _ in rows for name in names),
+            index_col: tuple(series[r] for r in rows for series in indexed),
+        }
+    )
+    stats = data.stats[index_col].numeric
+    assert stats is not None  # the first values are positive numbers
+    layer = Layer(
+        mark=Mark(type=MarkType.LINE),
+        encoding=Encoding(
+            x=x,
+            y=FieldEncoding(
+                field=index_col,
+                type=FieldType.QUANTITATIVE,
+                scale=Scale(domain=(stats.min, stats.max), zero=False),
+                axis=Axis(title=f"Index (first value = {INDEX_BASE:g})", grid=True),
+            ),
+            color=FieldEncoding(
+                field=series_col, type=FieldType.NOMINAL, scale=Scale(categories=tuple(names))
+            ),
+        ),
+    )
+    return _Indexed(data, layer, tuple(names))
+
+
+def _start_at_zero(editor: SpecEditor, axes: list[_Axis]) -> bool:
+    """Extend every independent y-axis to zero, keeping the far end and the direction."""
+    clipped = [a for a in axes if not _includes_zero(a)]
+    for axis in clipped:
         numeric = editor.spec.data.stats[axis.enc.field].numeric
         data_lo = numeric.min if numeric else axis.lo
         data_hi = numeric.max if numeric else axis.hi
@@ -148,7 +267,26 @@ def fix(editor: SpecEditor, issue: Issue, settings: DualAxisMismatchSettings) ->
             domain = (domain[1], domain[0])
         editor.set(_domain_ptr(axis.layer), domain)
         editor.set(join_pointer("layers", axis.layer, "encoding", "y", "scale", "zero"), True)
-    return "Start both y-axes at zero"
+    return bool(clipped)
+
+
+def fix(editor: SpecEditor, issue: Issue, settings: DualAxisMismatchSettings) -> str | NotFixable:
+    """Index every series to 100 on one shared axis, or else start every axis at zero."""
+    axes = _axes(editor.spec)
+    if len(axes) < 2:
+        return NotFixable("The chart changed since this issue was found.")
+    indexed = _index(editor.spec, axes)
+    if isinstance(indexed, _Indexed):
+        editor.set_many({"/data": indexed.data, "/layers": (indexed.layer,), "/resolve": Resolve()})
+        return (
+            f"Index {' and '.join(indexed.names)} to {INDEX_BASE:g} at their first value "
+            "and plot them on one shared y-axis"
+        )
+    if not _start_at_zero(editor, axes):
+        return NotFixable(
+            f"Indexing isn't possible because {indexed}, and both axes already start at zero."
+        )
+    return f"Start both y-axes at zero (indexing isn't possible: {indexed})"
 
 
 RULE = Rule(
@@ -156,7 +294,8 @@ RULE = Rule(
     title="Dual axes with mismatched scales",
     rationale=(
         "With two independent y-axes, the author can make any two series look correlated "
-        "by zooming one axis in. Starting both at zero keeps the comparison honest."
+        "by zooming one axis in. Indexing both to 100 on one shared axis keeps the "
+        "comparison honest."
     ),
     check=check,
     fix=fix,
