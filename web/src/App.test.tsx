@@ -154,10 +154,25 @@ describe('Analysis', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach the ChartLint API/)
   })
 
-  it('loads another example into the editor', async () => {
+  it('loads and analyzes a gallery example in one click', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
     render(<App />)
-    await userEvent.click(screen.getByRole('button', { name: 'Aggregated, zero: false' }))
-    expect(editorText()).toContain('"aggregate": "sum"')
+    const gallery = screen.getByRole('list', { name: 'Example gallery' })
+    const card = within(gallery).getByRole('button', { name: /Dual axes/ })
+    await userEvent.click(card)
+    expect(card).toHaveAttribute('aria-pressed', 'true')
+    expect(editorText()).toContain('"independent"')
+    expect(await screen.findByRole('list', { name: 'Issues' })).toBeInTheDocument()
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      vega_lite: { resolve: { scale: { y: 'independent' } } },
+    })
+  })
+
+  it('offers one example per rule', () => {
+    render(<App />)
+    const gallery = screen.getByRole('list', { name: 'Example gallery' })
+    expect(within(gallery).getAllByRole('button').length).toBeGreaterThanOrEqual(12)
   })
 })
 

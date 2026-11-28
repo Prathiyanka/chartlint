@@ -1,73 +1,43 @@
-/** Built-in Vega-Lite examples for the input panel. */
+/**
+ * The example gallery: one misleading chart per rule, plus a few with several issues.
+ *
+ * The specs live in `examples/gallery.json` so the Python test suite can check that each
+ * example triggers exactly the rules it lists (`api/tests/test_gallery.py`).
+ */
+import gallery from './examples/gallery.json'
+
 export interface Example {
   id: string
-  label: string
+  title: string
+  blurb: string
+  /** Rule ids the example demonstrates. */
+  rules: string[]
   spec: Record<string, unknown>
 }
 
-const quarters = [
-  { quarter: 'Q1', revenue: 102 },
-  { quarter: 'Q2', revenue: 104 },
-  { quarter: 'Q3', revenue: 107 },
-  { quarter: 'Q4', revenue: 109 },
-]
-
-export const EXAMPLES: Example[] = [
-  {
-    id: 'truncated',
-    label: 'Truncated bars',
-    spec: {
-      title: 'Revenue grew 7% this year',
-      data: { values: quarters },
-      mark: 'bar',
-      encoding: {
-        x: { field: 'quarter', type: 'ordinal', title: 'Quarter' },
-        y: {
-          field: 'revenue',
-          type: 'quantitative',
-          title: 'Revenue ($M)',
-          scale: { domain: [100, 110] },
-        },
-      },
-    },
-  },
-  {
-    id: 'honest',
-    label: 'Honest bars',
-    spec: {
-      title: 'Revenue grew 7% this year',
-      data: { values: quarters },
-      mark: 'bar',
-      encoding: {
-        x: { field: 'quarter', type: 'ordinal', title: 'Quarter' },
-        y: { field: 'revenue', type: 'quantitative', title: 'Revenue ($M)' },
-      },
-    },
-  },
-  {
-    id: 'aggregated',
-    label: 'Aggregated, zero: false',
-    spec: {
-      title: 'Sales by region',
-      data: {
-        values: [
-          { region: 'North', sales: 41 },
-          { region: 'North', sales: 39 },
-          { region: 'South', sales: 37 },
-          { region: 'South', sales: 38 },
-          { region: 'East', sales: 42 },
-          { region: 'East', sales: 40 },
-        ],
-      },
-      mark: { type: 'bar', cornerRadiusTopLeft: 3, cornerRadiusTopRight: 3 },
-      encoding: {
-        x: { field: 'region', type: 'nominal' },
-        y: { aggregate: 'sum', field: 'sales', scale: { zero: false } },
-      },
-    },
-  },
-]
+export const EXAMPLES: Example[] = gallery
 
 export function exampleText(example: Example): string {
   return JSON.stringify(example.spec, null, 2)
+}
+
+/** "truncated-y-axis" → "Truncated y-axis". */
+export function ruleLabel(ruleId: string): string {
+  const words = ruleId.replace(/-/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+type MarkKind = 'bar' | 'hbar' | 'line' | 'pie' | 'point' | 'area'
+
+/** The kind of chart an example draws, for its gallery icon. */
+export function exampleKind(example: Example): MarkKind {
+  const spec = example.spec
+  const layers = Array.isArray(spec.layer) ? (spec.layer as Record<string, unknown>[]) : [spec]
+  const mark = layers[0]?.mark
+  const type = typeof mark === 'string' ? mark : (mark as { type?: string } | undefined)?.type
+  const encoding = (spec.encoding ?? {}) as { x?: { type?: string } }
+  if (type === 'arc') return 'pie'
+  if (type === 'bar') return encoding.x?.type === 'quantitative' ? 'hbar' : 'bar'
+  if (type === 'line' || type === 'point' || type === 'area') return type
+  return 'bar'
 }

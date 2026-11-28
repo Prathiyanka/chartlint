@@ -2,6 +2,7 @@ import { LoaderCircle, Play } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ChartComparison } from '@/components/chart-comparison'
+import { ExampleGallery } from '@/components/example-gallery'
 import { IssueList } from '@/components/issue-list'
 import { ScoreSummary } from '@/components/score-summary'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -9,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { WhatIfPanel } from '@/components/what-if-panel'
-import { EXAMPLES, exampleText } from '@/examples'
+import { EXAMPLES, type Example, exampleText } from '@/examples'
 import { useDebounced } from '@/hooks/use-debounced'
 import {
   type AnalyzeResponse,
@@ -66,6 +67,9 @@ const firstExample = EXAMPLES[0]
 
 export default function App() {
   const [text, setText] = useState(firstExample ? exampleText(firstExample) : '')
+  const [activeExample, setActiveExample] = useState<string | null>(firstExample?.id ?? null)
+  const results = useRef<HTMLDivElement>(null)
+  const scrollToResults = useRef(false)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [selectedIssue, setSelectedIssue] = useState<string | null>(null)
   const [edits, setEdits] = useState<SpecEdits>(NO_EDITS)
@@ -141,6 +145,24 @@ export default function App() {
   }, [base, rules, rulesError])
 
   useEffect(() => {
+    if (status.kind !== 'done' || !scrollToResults.current) return
+    scrollToResults.current = false
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    results.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [status])
+
+  const loadExample = useCallback(
+    (example: Example) => {
+      const spec = exampleText(example)
+      setText(spec)
+      setActiveExample(example.id)
+      scrollToResults.current = true
+      void run(spec)
+    },
+    [run],
+  )
+
+  useEffect(() => {
     if (!selectedIssue) return
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') setSelectedIssue(null)
@@ -177,8 +199,21 @@ export default function App() {
           </p>
         </div>
 
+        <section aria-labelledby="gallery-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="gallery-heading" className="text-sm font-medium">
+              Try a misleading chart
+            </h2>
+            <p className="text-xs text-muted-foreground">One click loads and analyzes it.</p>
+          </div>
+          <ExampleGallery examples={EXAMPLES} activeId={activeExample} onLoad={loadExample} />
+        </section>
+
         {shown && report && (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div
+            ref={results}
+            className="grid scroll-mt-6 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+          >
             <Card>
               <CardHeader>
                 <CardTitle>Original vs. corrected</CardTitle>
@@ -234,20 +269,6 @@ export default function App() {
               <CardDescription>Inline data only. Press Ctrl+Enter to analyze.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Examples">
-                {EXAMPLES.map((example) => (
-                  <Button
-                    key={example.id}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setText(exampleText(example))
-                    }}
-                  >
-                    {example.label}
-                  </Button>
-                ))}
-              </div>
               <Textarea
                 aria-label="Vega-Lite JSON"
                 spellCheck={false}
@@ -255,6 +276,7 @@ export default function App() {
                 value={text}
                 onChange={(event) => {
                   setText(event.target.value)
+                  setActiveExample(null)
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

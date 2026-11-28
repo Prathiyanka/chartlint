@@ -1,0 +1,679 @@
+[
+  {
+    "id": "truncated-bars",
+    "title": "Revenue grew 7%",
+    "blurb": "Bars start at 100, so a 7% rise looks like a fivefold one.",
+    "rules": ["truncated-y-axis"],
+    "spec": {
+      "title": "Revenue grew 7% this year",
+      "data": {
+        "values": [
+          {
+            "quarter": "Q1",
+            "revenue": 102
+          },
+          {
+            "quarter": "Q2",
+            "revenue": 104
+          },
+          {
+            "quarter": "Q3",
+            "revenue": 107
+          },
+          {
+            "quarter": "Q4",
+            "revenue": 109
+          }
+        ]
+      },
+      "mark": "bar",
+      "encoding": {
+        "x": {
+          "field": "quarter",
+          "type": "ordinal",
+          "title": "Quarter"
+        },
+        "y": {
+          "field": "revenue",
+          "type": "quantitative",
+          "title": "Revenue ($M)",
+          "scale": {
+            "domain": [100, 110]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "truncated-hbars",
+    "title": "Customer satisfaction",
+    "blurb": "Horizontal bars cut off below 90% make small gaps look huge.",
+    "rules": ["truncated-x-axis"],
+    "spec": {
+      "title": "Satisfaction by team",
+      "data": {
+        "values": [
+          {
+            "team": "Support",
+            "score": 96
+          },
+          {
+            "team": "Sales",
+            "score": 92
+          },
+          {
+            "team": "Billing",
+            "score": 94
+          },
+          {
+            "team": "Onboarding",
+            "score": 98
+          }
+        ]
+      },
+      "mark": "bar",
+      "encoding": {
+        "y": {
+          "field": "team",
+          "type": "nominal",
+          "title": "Team"
+        },
+        "x": {
+          "field": "score",
+          "type": "quantitative",
+          "title": "Satisfied (%)",
+          "scale": {
+            "domain": [90, 100]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "inverted",
+    "title": "Workplace incidents",
+    "blurb": "The y-axis is flipped, so rising incidents look like a decline.",
+    "rules": ["inverted-axis"],
+    "spec": {
+      "title": "Workplace incidents",
+      "data": {
+        "values": [
+          {
+            "month": "2024-01-01",
+            "incidents": 12
+          },
+          {
+            "month": "2024-02-01",
+            "incidents": 15
+          },
+          {
+            "month": "2024-03-01",
+            "incidents": 19
+          },
+          {
+            "month": "2024-04-01",
+            "incidents": 24
+          },
+          {
+            "month": "2024-05-01",
+            "incidents": 31
+          }
+        ]
+      },
+      "mark": "line",
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "temporal",
+          "title": "Month"
+        },
+        "y": {
+          "field": "incidents",
+          "type": "quantitative",
+          "title": "Incidents",
+          "scale": {
+            "reverse": true
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "no-labels",
+    "title": "Unlabeled values",
+    "blurb": "With the value labels hidden, nobody can check what the bars mean.",
+    "rules": ["missing-axis-labels"],
+    "spec": {
+      "title": "Downloads by platform",
+      "data": {
+        "values": [
+          {
+            "platform": "iOS",
+            "downloads": 42000
+          },
+          {
+            "platform": "Android",
+            "downloads": 51000
+          },
+          {
+            "platform": "Web",
+            "downloads": 18000
+          }
+        ]
+      },
+      "mark": "bar",
+      "encoding": {
+        "x": {
+          "field": "platform",
+          "type": "nominal",
+          "title": "Platform"
+        },
+        "y": {
+          "field": "downloads",
+          "type": "quantitative",
+          "title": "Downloads",
+          "axis": {
+            "labels": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "squashed",
+    "title": "Squashed trend",
+    "blurb": "A very wide, short chart flattens a steep rise into a gentle slope.",
+    "rules": ["extreme-aspect-ratio"],
+    "spec": {
+      "title": "Monthly active users",
+      "width": 900,
+      "height": 90,
+      "data": {
+        "values": [
+          {
+            "month": "2024-01-01",
+            "users": 1040
+          },
+          {
+            "month": "2024-02-01",
+            "users": 1160
+          },
+          {
+            "month": "2024-03-01",
+            "users": 1360
+          },
+          {
+            "month": "2024-04-01",
+            "users": 1640
+          },
+          {
+            "month": "2024-05-01",
+            "users": 2000
+          },
+          {
+            "month": "2024-06-01",
+            "users": 2440
+          },
+          {
+            "month": "2024-07-01",
+            "users": 2960
+          },
+          {
+            "month": "2024-08-01",
+            "users": 3560
+          },
+          {
+            "month": "2024-09-01",
+            "users": 4240
+          },
+          {
+            "month": "2024-10-01",
+            "users": 5000
+          },
+          {
+            "month": "2024-11-01",
+            "users": 5840
+          },
+          {
+            "month": "2024-12-01",
+            "users": 6760
+          }
+        ]
+      },
+      "mark": "line",
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "temporal",
+          "title": "Month"
+        },
+        "y": {
+          "field": "users",
+          "type": "quantitative",
+          "title": "Users"
+        }
+      }
+    }
+  },
+  {
+    "id": "pie",
+    "title": "Nine-slice pie",
+    "blurb": "Too many slices: angles this close together can't be compared.",
+    "rules": ["pie-chart"],
+    "spec": {
+      "title": "Traffic by source",
+      "data": {
+        "values": [
+          {
+            "source": "Search",
+            "visits": 31
+          },
+          {
+            "source": "Direct",
+            "visits": 22
+          },
+          {
+            "source": "Social",
+            "visits": 14
+          },
+          {
+            "source": "Email",
+            "visits": 9
+          },
+          {
+            "source": "Referral",
+            "visits": 8
+          },
+          {
+            "source": "Ads",
+            "visits": 6
+          },
+          {
+            "source": "Video",
+            "visits": 4
+          },
+          {
+            "source": "Podcast",
+            "visits": 3
+          },
+          {
+            "source": "Other",
+            "visits": 3
+          }
+        ]
+      },
+      "mark": "arc",
+      "encoding": {
+        "theta": {
+          "field": "visits",
+          "type": "quantitative"
+        },
+        "color": {
+          "field": "source",
+          "type": "nominal",
+          "title": "Source"
+        }
+      }
+    }
+  },
+  {
+    "id": "uneven-years",
+    "title": "Uneven years",
+    "blurb": "1990 to 2020 in decade steps, then single years, all drawn evenly spaced.",
+    "rules": ["uneven-time-intervals"],
+    "spec": {
+      "title": "Average home price",
+      "width": 480,
+      "height": 260,
+      "data": {
+        "values": [
+          {
+            "year": 1990,
+            "price": 120
+          },
+          {
+            "year": 2000,
+            "price": 170
+          },
+          {
+            "year": 2010,
+            "price": 220
+          },
+          {
+            "year": 2020,
+            "price": 330
+          },
+          {
+            "year": 2021,
+            "price": 360
+          },
+          {
+            "year": 2022,
+            "price": 410
+          }
+        ]
+      },
+      "mark": {
+        "type": "line",
+        "point": true
+      },
+      "encoding": {
+        "x": {
+          "field": "year",
+          "type": "ordinal",
+          "title": "Year"
+        },
+        "y": {
+          "field": "price",
+          "type": "quantitative",
+          "title": "Price ($K)"
+        }
+      }
+    }
+  },
+  {
+    "id": "dual-axis",
+    "title": "Dual axes",
+    "blurb": "One axis zoomed in, one from zero: the lines seem to move together.",
+    "rules": ["dual-axis-mismatch"],
+    "spec": {
+      "title": "Ad spend vs. revenue",
+      "data": {
+        "values": [
+          {
+            "month": "2024-01-01",
+            "spend": 26,
+            "revenue": 501.5
+          },
+          {
+            "month": "2024-02-01",
+            "spend": 32,
+            "revenue": 503.0
+          },
+          {
+            "month": "2024-03-01",
+            "spend": 38,
+            "revenue": 504.5
+          },
+          {
+            "month": "2024-04-01",
+            "spend": 44,
+            "revenue": 506.0
+          },
+          {
+            "month": "2024-05-01",
+            "spend": 50,
+            "revenue": 507.5
+          },
+          {
+            "month": "2024-06-01",
+            "spend": 56,
+            "revenue": 509.0
+          },
+          {
+            "month": "2024-07-01",
+            "spend": 62,
+            "revenue": 510.5
+          },
+          {
+            "month": "2024-08-01",
+            "spend": 68,
+            "revenue": 512.0
+          }
+        ]
+      },
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "temporal",
+          "title": "Month"
+        }
+      },
+      "layer": [
+        {
+          "mark": {
+            "type": "line",
+            "color": "#4c78a8"
+          },
+          "encoding": {
+            "y": {
+              "field": "spend",
+              "type": "quantitative",
+              "title": "Ad spend ($K)"
+            }
+          }
+        },
+        {
+          "mark": {
+            "type": "line",
+            "color": "#f58518"
+          },
+          "encoding": {
+            "y": {
+              "field": "revenue",
+              "type": "quantitative",
+              "title": "Revenue ($K)",
+              "scale": {
+                "zero": false
+              }
+            }
+          }
+        }
+      ],
+      "resolve": {
+        "scale": {
+          "y": "independent"
+        }
+      }
+    }
+  },
+  {
+    "id": "bubbles",
+    "title": "Radius-scaled bubbles",
+    "blurb": "Bubble radius tracks the value, so a 4× city looks 16× bigger.",
+    "rules": ["area-encoding"],
+    "spec": {
+      "title": "City population",
+      "data": {
+        "values": [
+          {
+            "city": "A",
+            "x": 1,
+            "y": 2,
+            "pop": 1
+          },
+          {
+            "city": "B",
+            "x": 2,
+            "y": 3,
+            "pop": 2
+          },
+          {
+            "city": "C",
+            "x": 3,
+            "y": 1,
+            "pop": 4
+          }
+        ]
+      },
+      "mark": "point",
+      "encoding": {
+        "x": {
+          "field": "x",
+          "type": "quantitative",
+          "title": "Longitude"
+        },
+        "y": {
+          "field": "y",
+          "type": "quantitative",
+          "title": "Latitude"
+        },
+        "size": {
+          "field": "pop",
+          "type": "quantitative",
+          "title": "Population (M)",
+          "scale": {
+            "type": "pow",
+            "exponent": 2
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "hidden-baseline",
+    "title": "Truncated and unlabeled",
+    "blurb": "Bars start at 95 and the labels are hidden, so the cut can't be seen.",
+    "rules": ["truncated-y-axis", "missing-axis-labels"],
+    "spec": {
+      "title": "Uptime by region",
+      "data": {
+        "values": [
+          {
+            "region": "EU",
+            "uptime": 99.2
+          },
+          {
+            "region": "US",
+            "uptime": 97.8
+          },
+          {
+            "region": "APAC",
+            "uptime": 96.1
+          }
+        ]
+      },
+      "mark": "bar",
+      "encoding": {
+        "x": {
+          "field": "region",
+          "type": "nominal",
+          "title": "Region"
+        },
+        "y": {
+          "field": "uptime",
+          "type": "quantitative",
+          "title": "Uptime (%)",
+          "scale": {
+            "domain": [95, 100]
+          },
+          "axis": {
+            "labels": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "bad-trend",
+    "title": "Flipped, squashed, uneven",
+    "blurb": "An inverted, flattened axis over unevenly spaced years.",
+    "rules": ["inverted-axis", "extreme-aspect-ratio", "uneven-time-intervals"],
+    "spec": {
+      "title": "Emissions per capita",
+      "width": 800,
+      "height": 100,
+      "data": {
+        "values": [
+          {
+            "year": 1990,
+            "tons": 19.2
+          },
+          {
+            "year": 2000,
+            "tons": 20.1
+          },
+          {
+            "year": 2010,
+            "tons": 17.3
+          },
+          {
+            "year": 2020,
+            "tons": 14.2
+          },
+          {
+            "year": 2021,
+            "tons": 14.9
+          },
+          {
+            "year": 2022,
+            "tons": 14.6
+          }
+        ]
+      },
+      "mark": "line",
+      "encoding": {
+        "x": {
+          "field": "year",
+          "type": "ordinal",
+          "title": "Year"
+        },
+        "y": {
+          "field": "tons",
+          "type": "quantitative",
+          "title": "Tons of CO₂",
+          "scale": {
+            "reverse": true
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "percent-pie",
+    "title": "Pie that adds up to 112%",
+    "blurb": "Eight slices whose percentages add up to more than the whole.",
+    "rules": ["pie-chart"],
+    "spec": {
+      "title": "Which features do you use?",
+      "data": {
+        "values": [
+          {
+            "feature": "Search",
+            "percent": 28
+          },
+          {
+            "feature": "Export",
+            "percent": 19
+          },
+          {
+            "feature": "Sharing",
+            "percent": 17
+          },
+          {
+            "feature": "Comments",
+            "percent": 14
+          },
+          {
+            "feature": "Tags",
+            "percent": 12
+          },
+          {
+            "feature": "API",
+            "percent": 9
+          },
+          {
+            "feature": "Themes",
+            "percent": 7
+          },
+          {
+            "feature": "Other",
+            "percent": 6
+          }
+        ]
+      },
+      "mark": "arc",
+      "encoding": {
+        "theta": {
+          "field": "percent",
+          "type": "quantitative"
+        },
+        "color": {
+          "field": "feature",
+          "type": "nominal",
+          "title": "Feature"
+        }
+      }
+    }
+  }
+]
