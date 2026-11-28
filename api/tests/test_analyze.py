@@ -104,8 +104,9 @@ def test_rule_bug_is_a_500_not_a_crash() -> None:
 
 
 def test_rules_endpoint_lists_builtin_rules(client: TestClient) -> None:
-    rules = client.get("/rules").json()
-    assert {"id": "truncated-y-axis", "fixable": True}.items() <= rules[0].items()
+    rules = {r["id"]: r for r in client.get("/rules").json()}
+    assert rules["truncated-y-axis"]["fixable"] is True
+    assert list(rules) == sorted(rules)  # discovery order is by id
 
 
 def test_committed_api_schemas_are_up_to_date() -> None:
