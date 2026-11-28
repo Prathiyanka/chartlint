@@ -13,8 +13,9 @@
 **Unsupported input raises AdapterError rather than being silently misread.** That
 includes transforms, bins, time units, facets and concat, data URLs, ranged channels
 (x2/y2), and stacked bars. Coloring bars by the category axis's own field isn't
-stacking, and neither is ``stack: true`` on a pie's theta, so both are accepted. Layers with unmodeled marks (e.g. ``text``) are kept for
-rendering only, with a notice. Other unmodeled properties travel in ``vl_passthrough``.
+stacking, and neither is ``stack: true`` on a pie's theta, so both are accepted. Layers
+with unmodeled marks (e.g. ``text``) are kept for rendering only, with a notice. Other
+unmodeled properties travel in ``vl_passthrough``.
 
 **Effective values (D2).** When no domain is given, the adapter computes the one Vega-Lite
 draws: the data extent, extended to zero when ``zero`` applies (the default for
