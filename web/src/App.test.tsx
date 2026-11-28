@@ -293,3 +293,56 @@ describe('Slow server', () => {
     vi.useRealTimers()
   })
 })
+
+describe('matplotlib input', () => {
+  it('switches to matplotlib and posts the code, not JSON', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
+    const editor = screen.getByLabelText<HTMLTextAreaElement>('matplotlib code')
+    expect(editor.value).toContain('import matplotlib.pyplot as plt')
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    await screen.findByRole('list', { name: 'Issues' })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const body = JSON.parse(init.body as string) as Record<string, unknown>
+    expect(body.matplotlib).toContain('ax.set_ylim(100, 110)')
+    expect(body).not.toHaveProperty('vega_lite')
+  })
+
+  it('loads and analyzes a matplotlib example in one click', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
+    const examples = screen.getByRole('group', { name: 'matplotlib examples' })
+    const twinx = within(examples).getByRole('button', { name: 'Two y-axes with twinx' })
+    await userEvent.click(twinx)
+    expect(twinx).toHaveAttribute('aria-pressed', 'true')
+    await screen.findByRole('list', { name: 'Issues' })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect((JSON.parse(init.body as string) as { matplotlib: string }).matplotlib).toContain(
+      'ax.twinx()',
+    )
+  })
+
+  it("keeps each format's text when switching back and forth", async () => {
+    render(<App />)
+    const vl = editorText()
+    await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Vega-Lite' }))
+    expect(editorText()).toBe(vl)
+  })
+
+  it('shows the line of unsupported code', async () => {
+    mockFetch(422, {
+      detail: {
+        code: 'unsupported',
+        message: "Line 1: importing `numpy` isn't supported",
+        path: 'line 1',
+      },
+    })
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('at line 1')
+  })
+})

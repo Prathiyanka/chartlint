@@ -60,12 +60,16 @@ async function request(path: string, init: RequestInit): Promise<unknown> {
   return response.json()
 }
 
+/** What to analyze: a Vega-Lite spec, or matplotlib code (read, never run, by the API). */
+export type ChartInput =
+  { vega_lite: NonNullable<AnalyzeRequest['vega_lite']> } | { matplotlib: string }
+
 export async function analyze(
-  vegaLite: AnalyzeRequest['vega_lite'],
+  input: ChartInput,
   signal?: AbortSignal,
   settings: SettingOverrides = {},
 ): Promise<AnalyzeResponse> {
-  const body: AnalyzeRequest = { vega_lite: vegaLite, max_rows: 5000, settings }
+  const body: AnalyzeRequest = { ...input, max_rows: 5000, settings }
   return (await request('/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

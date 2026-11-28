@@ -11,11 +11,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { WhatIfPanel } from '@/components/what-if-panel'
-import { EXAMPLES, type Example, exampleText } from '@/examples'
+import { EXAMPLES, type Example, MATPLOTLIB_EXAMPLES, exampleText } from '@/examples'
 import { useDebounced } from '@/hooks/use-debounced'
 import {
   type AnalyzeResponse,
   ApiError,
+  type ChartInput,
   type RuleSummary,
   type SettingOverrides,
   analyze,
@@ -68,9 +69,20 @@ function errorMessage(error: unknown): string {
 }
 
 const firstExample = EXAMPLES[0]
+const firstMatplotlib = MATPLOTLIB_EXAMPLES[0]
+
+type Language = 'vega-lite' | 'matplotlib'
+
+function toInput(language: Language, text: string): ChartInput {
+  return language === 'matplotlib' ? { matplotlib: text } : { vega_lite: parseSpec(text) }
+}
 
 export default function App() {
-  const [text, setText] = useState(firstExample ? exampleText(firstExample) : '')
+  const [language, setLanguage] = useState<Language>('vega-lite')
+  const [vlText, setVlText] = useState(firstExample ? exampleText(firstExample) : '')
+  const [mplText, setMplText] = useState(firstMatplotlib?.code ?? '')
+  const text = language === 'matplotlib' ? mplText : vlText
+  const setText = language === 'matplotlib' ? setMplText : setVlText
   const [activeExample, setActiveExample] = useState<string | null>(firstExample?.id ?? null)
   const results = useRef<HTMLDivElement>(null)
   const scrollToResults = useRef(false)
@@ -104,13 +116,13 @@ export default function App() {
   const debounced = useDebounced(whatIf, WHAT_IF_DELAY_MS)
   const active = hasEdits(edits) || Object.keys(settings).length > 0
 
-  const run = useCallback(async (spec: string) => {
+  const run = useCallback(async (input: () => ChartInput) => {
     inFlight.current?.abort()
     const controller = new AbortController()
     inFlight.current = controller
     setStatus({ kind: 'loading' })
     try {
-      const result = await analyze(parseSpec(spec), controller.signal)
+      const result = await analyze(input(), controller.signal)
       setSelectedIssue(null)
       setEdits(NO_EDITS)
       setSettings({})
@@ -132,7 +144,7 @@ export default function App() {
     if (!hasEdits(debounced.edits) && Object.keys(debounced.settings).length === 0) return
     const controller = new AbortController()
     const edited = applyEdits(base.original_vega_lite, debounced.edits)
-    analyze(edited, controller.signal, debounced.settings).then(
+    analyze({ vega_lite: edited }, controller.signal, debounced.settings).then(
       (result) => {
         setLive({ key: debounced, result, error: null })
       },
@@ -174,10 +186,22 @@ export default function App() {
   const loadExample = useCallback(
     (example: Example) => {
       const spec = exampleText(example)
-      setText(spec)
+      setLanguage('vega-lite')
+      setVlText(spec)
       setActiveExample(example.id)
       scrollToResults.current = true
-      void run(spec)
+      void run(() => toInput('vega-lite', spec))
+    },
+    [run],
+  )
+
+  const loadMatplotlib = useCallback(
+    (code: string, id: string) => {
+      setLanguage('matplotlib')
+      setMplText(code)
+      setActiveExample(id)
+      scrollToResults.current = true
+      void run(() => toInput('matplotlib', code))
     },
     [run],
   )
@@ -309,12 +333,53 @@ export default function App() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Card>
             <CardHeader>
-              <CardTitle>Vega-Lite spec</CardTitle>
-              <CardDescription>Inline data only. Press Ctrl+Enter to analyze.</CardDescription>
+              <CardTitle>Your chart</CardTitle>
+              <CardDescription>
+                {language === 'matplotlib'
+                  ? 'matplotlib code is read without running it, so only literal data and common calls work. Press Ctrl+Enter to analyze.'
+                  : 'A Vega-Lite spec with inline data. Press Ctrl+Enter to analyze.'}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              <div
+                role="group"
+                aria-label="Input format"
+                className="inline-flex rounded-lg border p-0.5"
+              >
+                {(['vega-lite', 'matplotlib'] as const).map((value) => (
+                  <Button
+                    key={value}
+                    variant={language === value ? 'secondary' : 'ghost'}
+                    size="xs"
+                    aria-pressed={language === value}
+                    onClick={() => {
+                      setLanguage(value)
+                    }}
+                  >
+                    {value === 'vega-lite' ? 'Vega-Lite' : 'matplotlib'}
+                  </Button>
+                ))}
+              </div>
+              {language === 'matplotlib' && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="matplotlib examples">
+                  {MATPLOTLIB_EXAMPLES.map((example) => (
+                    <Button
+                      key={example.id}
+                      variant="outline"
+                      size="sm"
+                      aria-pressed={activeExample === example.id}
+                      title={example.blurb}
+                      onClick={() => {
+                        loadMatplotlib(example.code, example.id)
+                      }}
+                    >
+                      {example.title}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <Textarea
-                aria-label="Vega-Lite JSON"
+                aria-label={language === 'matplotlib' ? 'matplotlib code' : 'Vega-Lite JSON'}
                 spellCheck={false}
                 className="h-80 resize-y font-mono text-xs leading-relaxed"
                 value={text}
@@ -325,10 +390,19 @@ export default function App() {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault()
-                    void run(text)
+                    void run(() => toInput(language, text))
                   }
                 }}
               />
+              {language === 'matplotlib' && (
+                <p className="text-xs text-muted-foreground">
+                  Computed data, loops or other libraries? Run{' '}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono">
+                    chartlint check script.py
+                  </code>{' '}
+                  on your machine instead. It runs the script and inspects the real figures.
+                </p>
+              )}
               {status.kind === 'error' && (
                 <div
                   role="alert"
@@ -341,7 +415,7 @@ export default function App() {
                 </div>
               )}
               <Button
-                onClick={() => void run(text)}
+                onClick={() => void run(() => toInput(language, text))}
                 disabled={status.kind === 'loading'}
                 className="w-full sm:w-auto"
               >

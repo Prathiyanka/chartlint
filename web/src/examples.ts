@@ -5,6 +5,7 @@
  * example triggers exactly the rules it lists (`api/tests/test_gallery.py`).
  */
 import gallery from './examples/gallery.json'
+import matplotlibGallery from './examples/matplotlib-gallery.json'
 
 export interface Example {
   id: string
@@ -16,6 +17,17 @@ export interface Example {
 }
 
 export const EXAMPLES: Example[] = gallery
+
+/** matplotlib examples: code the API reads without running (see matplotlib-gallery.json). */
+export interface MatplotlibExample {
+  id: string
+  title: string
+  blurb: string
+  rules: string[]
+  code: string
+}
+
+export const MATPLOTLIB_EXAMPLES: MatplotlibExample[] = matplotlibGallery
 
 export function exampleText(example: Example): string {
   return JSON.stringify(example.spec, null, 2)

@@ -3,36 +3,28 @@
     "id": "mpl-truncated",
     "title": "Revenue grew 7%",
     "blurb": "set_ylim(100, 110) cuts the bars off, so a small rise looks dramatic.",
-    "rules": [
-      "truncated-y-axis"
-    ],
+    "rules": ["truncated-y-axis"],
     "code": "import matplotlib.pyplot as plt\n\nquarters = [\"Q1\", \"Q2\", \"Q3\", \"Q4\"]\nrevenue = [102, 104, 107, 109]\n\nfig, ax = plt.subplots(figsize=(6, 4))\nax.bar(quarters, revenue, color=\"#4c78a8\")\nax.set_ylim(100, 110)\nax.set_xlabel(\"Quarter\")\nax.set_ylabel(\"Revenue ($M)\")\nax.set_title(\"Revenue grew 7% this year\")\nplt.show()\n"
   },
   {
     "id": "mpl-twinx",
     "title": "Two y-axes with twinx",
     "blurb": "One axis from zero, one zoomed in: the lines seem to move together.",
-    "rules": [
-      "dual-axis-mismatch"
-    ],
+    "rules": ["dual-axis-mismatch"],
     "code": "import matplotlib.pyplot as plt\n\nmonths = [\"2024-01-01\", \"2024-02-01\", \"2024-03-01\", \"2024-04-01\", \"2024-05-01\", \"2024-06-01\"]\nad_spend = [26, 32, 38, 44, 50, 56]\nrevenue = [501.5, 503, 504.5, 506, 507.5, 509]\n\nfig, ax = plt.subplots(figsize=(7, 4))\nax.plot(months, ad_spend, color=\"#4c78a8\", label=\"Ad spend\")\nax.set_ylim(0, 60)\nax.set_ylabel(\"Ad spend ($K)\")\nax2 = ax.twinx()\nax2.plot(months, revenue, color=\"#f58518\", label=\"Revenue\")\nax2.set_ylim(500, 510)\nax2.set_ylabel(\"Revenue ($K)\")\nax.set_title(\"Ad spend vs. revenue\")\nplt.show()\n"
   },
   {
     "id": "mpl-years",
     "title": "Years as text",
     "blurb": "String years become evenly spaced categories, whatever the gaps between them.",
-    "rules": [
-      "uneven-time-intervals"
-    ],
+    "rules": ["uneven-time-intervals"],
     "code": "import matplotlib.pyplot as plt\n\nyears = [\"1990\", \"2000\", \"2010\", \"2020\", \"2021\", \"2022\"]\nprice = [120, 170, 220, 330, 360, 410]\n\nplt.figure(figsize=(6, 4))\nplt.plot(years, price, marker=\"o\")\nplt.xlabel(\"Year\")\nplt.ylabel(\"Price ($K)\")\nplt.title(\"Average home price\")\nplt.show()\n"
   },
   {
     "id": "mpl-bubbles",
     "title": "Squared bubble sizes",
     "blurb": "s=[v ** 2 ...] makes the radius track the value, so differences look squared.",
-    "rules": [
-      "area-encoding"
-    ],
+    "rules": ["area-encoding"],
     "code": "import matplotlib.pyplot as plt\n\nlongitude = [1, 2, 3]\nlatitude = [2, 3, 1]\npopulation = [1, 2, 4]  # millions\n\nplt.figure(figsize=(6, 4))\nplt.scatter(longitude, latitude, s=[60 * p ** 2 for p in population], alpha=0.6)\nplt.xlabel(\"Longitude\")\nplt.ylabel(\"Latitude\")\nplt.title(\"City population\")\nplt.show()\n"
   }
 ]
