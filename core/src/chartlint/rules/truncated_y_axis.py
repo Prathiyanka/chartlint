@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from chartlint.analysis import Rule, SpecEditor, issue_id
+from chartlint.analysis import NoSettings, NotFixable, Rule, SpecEditor, issue_id
 from chartlint.spec import (
     AxisRegion,
     ChartSpec,
@@ -80,7 +80,7 @@ def _explain(t: _Truncation, mark: MarkType, lo: float, hi: float) -> str:
     )
 
 
-def check(spec: ChartSpec) -> list[Issue]:
+def check(spec: ChartSpec, settings: NoSettings) -> list[Issue]:
     issues: list[Issue] = []
     for index, layer in enumerate(spec.layers):
         y = layer.encoding.y
@@ -139,20 +139,21 @@ def check(spec: ChartSpec) -> list[Issue]:
     return issues
 
 
-def fix(editor: SpecEditor, issue: Issue) -> str | None:
+def fix(editor: SpecEditor, issue: Issue, settings: NoSettings) -> str | NotFixable:
     """Extend the domain to zero, keeping the far end, and turn on ``zero``.
 
     The fix recomputes from the *current* spec instead of trusting the issue's numbers.
     """
+    stale = NotFixable("The chart changed since this issue was found.")
     layer_index = issue.evidence.get("layer")
     if not isinstance(layer_index, int) or layer_index >= len(editor.spec.layers):
-        return None
+        return stale
     y = editor.spec.layers[layer_index].encoding.y
     if y is None or y.scale.domain is None:
-        return None
+        return stale
     numeric = editor.spec.data.stats[y.field].numeric
     if numeric is None:
-        return None
+        return stale
 
     lo, hi = min(y.scale.domain), max(y.scale.domain)
     if lo > 0:
@@ -160,7 +161,7 @@ def fix(editor: SpecEditor, issue: Issue) -> str | None:
     elif hi < 0:
         domain = (min(lo, numeric.min), 0.0)
     else:
-        return None
+        return stale
     editor.set(_domain_ptr(layer_index), domain)
     editor.set(join_pointer("layers", layer_index, "encoding", "y", "scale", "zero"), True)
     return "Start the y-axis at 0"

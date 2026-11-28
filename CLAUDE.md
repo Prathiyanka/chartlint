@@ -23,16 +23,19 @@ Everything revolves around a single internal representation, **`ChartSpec`**: a 
 |---|---|---|
 | `InputAdapter` (`chartlint.adapters`) | `parse(source, *, max_rows) -> AdapterResult(spec, notices)`; raises `AdapterError(code, message, path)` | `VegaLiteAdapter` (S1, minimal subset), matplotlib AST (S1), image/vision (S2) |
 | `Analyzer` (`chartlint.analysis`) | `name`, `analyze(spec) -> list[Issue]` | `RuleEngine` (S1), ML classifier (S2) |
-| `Rule` (`chartlint.analysis`) | `Rule(id, title, rationale, check, fix=None)`. `check(spec) -> Iterable[Issue]` is pure. `fix(editor: SpecEditor, issue) -> str \| None` returns a description. | one module per rule, discovered automatically |
+| `Rule` (`chartlint.analysis`) | `Rule(id, title, rationale, check, fix=None, defaults=NoSettings())`. `check(spec, settings) -> Iterable[Issue]` is pure. `fix(editor: SpecEditor, issue, settings) -> str \| NotFixable` returns a description, or declines with a reason. `defaults` is the rule's `RuleSettings` (its thresholds). | one module per rule, discovered automatically |
 | `Recommender` | `recommend(table, goal) -> list[ChartSpec]` | S2 (not yet defined in code) |
 
-Provenance records per-field confidence, so the image adapter's uncertainty fits without changing the schema. `run_pipeline(spec, engine=, extra_analyzers=, notices=)` does analyze, then fix one issue per round with re-analysis, then returns an `AnalysisReport`.
+**These interfaces were approved by the user on 2026-11-27**, with the settings, decline, and loop-termination amendments below. Keep them stable.
+
+Provenance records per-field confidence, so the image adapter's uncertainty fits without changing the schema. `run_pipeline(spec, engine=, extra_analyzers=, notices=, max_rounds=20)` analyzes, then fixes one issue per round with re-analysis, then returns an `AnalysisReport`. Fix order is strength descending, then rule id, then issue id. A fix that leaves its own issue in place (`ineffective`) or brings back an already-fixed issue (`conflict`, which also stops the loop) is undone. Fixable issues that don't get fixed are listed in `report.unfixed` with a reason. `RuleEngine(rules, settings={"rule-id": {...}})` overrides thresholds, and unknown ids or fields are errors.
 
 ### Adding a rule (the whole recipe)
 1. Create `core/src/chartlint/rules/<snake_name>.py` with `check` and optional `fix` functions, and a module-level `RULE = Rule(...)`. That's it: `discover_rules()` picks it up. `_`-prefixed modules are helpers and are skipped.
+   - **Thresholds never get hard-coded.** Put them in a `class <Name>Settings(RuleSettings)` in the same module and pass `defaults=<Name>Settings()`. Rules with no thresholds use `NoSettings`.
 2. Issue ids use `issue_id(rule_id, layer, channel)`. Set `strength` (0 to 1, continuous) and `confidence` (from `spec.confidence_of`). Put structured numbers in `evidence`, including `"layer"` so the fixer can find its target.
-3. The fixer recomputes from `editor.spec` (don't trust stale evidence numbers) and writes only via `editor.set(pointer, value)`.
-4. Tests go in `core/tests/rules/test_<snake_name>.py` and cover misleading cases, honest cases, edge cases, strength behavior, purity, and a fix-then-reanalyze round-trip. `core/src/chartlint/rules/truncated_y_axis.py` is the reference.
+3. The fixer recomputes from `editor.spec` (don't trust stale evidence numbers) and writes only via `editor.set(pointer, value)`. When it can't fix an instance, it returns `NotFixable("reason the user will read")`. It never returns `None`.
+4. Tests go in `core/tests/rules/test_<snake_name>.py` and cover misleading cases, honest cases, edge cases, strength behavior, settings overrides, purity, and a fix-then-reanalyze round-trip (`chartlint.testing.assert_round_trip`). `core/src/chartlint/rules/truncated_y_axis.py` is the reference.
 
 ## Repo layout
 - `core/`: Python package `chartlint`. It holds the schema, analyzers, rules, fixer and adapters, and it is pure library code with **no web or framework dependencies**.
@@ -92,7 +95,7 @@ npm run check
 **Stage 1** (current):
 1. ✅ Monorepo scaffold, tooling, CI, README.
 2. ✅ ChartSpec and Issue schemas in `core/src/chartlint/spec/`. The design and decision log are in `docs/proposals/0001-chartspec-and-issue.md`, and the JSON Schemas are in `schemas/`.
-3. 🟡 Rule engine: the interfaces, discovery, engine and pipeline are done, and **one** rule is built end to end (`truncated-y-axis`, vertical bars and areas only). **⏸ The user is reviewing the interfaces. Don't add the other rules until approved.** Remaining rules: dual-axis scale mismatch, uneven or non-monotonic time intervals, inverted axis, pie with too many slices or not summing to 100%, 3D or area-encoded distortion, extreme aspect ratio, and missing axis labels or zero baseline. Follow-up: horizontal bars (a truncated x value axis).
+3. 🟡 Rule engine: the interfaces (approved), discovery, engine, settings and the bounded pipeline are done, and **one** rule is built end to end (`truncated-y-axis`, vertical bars and areas only). Rules are being added in this order, one commit each: inverted axis, missing axis labels, extreme aspect ratio, pie slices or sum, uneven time intervals, dual-axis mismatch, area encoding (size mapped to radius or length), and horizontal bars. **3D effects are deferred to the image adapter (Stage 2)**, because Vega-Lite can't express them. After all 8, stop and summarize before the UI work (comparison slider and issue highlighting).
 4. 🟡 Fixers: the one above is done, the rest come with their rules.
 5. 🟡 Adapters: a minimal Vega-Lite subset is done (see the `chartlint/adapters/vega_lite.py` docstring), so it will need extending for later rules. The matplotlib AST adapter comes after.
 6. 🟡 API: `POST /analyze` (Vega-Lite only so far) and `GET /rules` are done.

@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 import pkgutil
 from types import ModuleType
+from typing import Any
 
 from chartlint.analysis.rule import Rule
 
@@ -21,13 +22,13 @@ class RegistryError(RuntimeError):
     """A rule module is malformed, or two rules share an id."""
 
 
-def discover_rules(package: str | ModuleType = BUILTIN_RULES_PACKAGE) -> tuple[Rule, ...]:
+def discover_rules(package: str | ModuleType = BUILTIN_RULES_PACKAGE) -> tuple[Rule[Any], ...]:
     """Import every rule module in ``package`` and return their ``RULE``s, sorted by id."""
     pkg = importlib.import_module(package) if isinstance(package, str) else package
     if not hasattr(pkg, "__path__"):
         raise RegistryError(f"{pkg.__name__} is not a package")
 
-    rules: dict[str, Rule] = {}
+    rules: dict[str, Rule[Any]] = {}
     for info in pkgutil.iter_modules(pkg.__path__):
         if info.name.startswith("_"):
             continue

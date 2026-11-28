@@ -11,6 +11,10 @@ export type FieldType = 'quantitative' | 'temporal' | 'ordinal' | 'nominal'
 export type ScaleType = 'linear' | 'log' | 'sqrt' | 'time' | 'band' | 'point'
 export type SourceKind = 'vega-lite' | 'matplotlib' | 'plotly' | 'image' | 'recommender' | 'manual'
 export type ValueSource = 'explicit' | 'default' | 'inferred' | 'estimated' | 'fixed'
+/**
+ * Why a fixable issue has no fix in the report.
+ */
+export type UnfixedReason = 'declined' | 'ineffective' | 'conflict' | 'round-limit' | 'stopped'
 
 export interface AnalyzeResponse {
   report: AnalysisReport
@@ -32,6 +36,7 @@ export interface AnalysisReport {
   issues: Issue[]
   corrected: ChartSpec | null
   fixes: AppliedFix[]
+  unfixed: UnfixedIssue[]
   notices: Notice[]
   score: ScoreBreakdown
 }
@@ -263,6 +268,15 @@ export interface Change {
   path: string
   before: JsonValue
   after: JsonValue
+}
+/**
+ * A fixable issue that stays unfixed. It's still listed in ``issues`` as found.
+ */
+export interface UnfixedIssue {
+  issue_id: string
+  rule_id: string
+  reason: UnfixedReason
+  message: string
 }
 export interface Notice {
   code: string

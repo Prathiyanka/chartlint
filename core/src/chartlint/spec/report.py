@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from enum import StrEnum
 from typing import Any, Literal, Self
 
 from pydantic import Field, ModelWrapValidatorHandler, computed_field, model_validator
@@ -22,11 +23,31 @@ class AppliedFix(StrictModel):
     changes: tuple[Change, ...] = Field(min_length=1)
 
 
+class UnfixedReason(StrEnum):
+    """Why a fixable issue has no fix in the report."""
+
+    DECLINED = "declined"  # the fixer returned NotFixable for this instance
+    INEFFECTIVE = "ineffective"  # the fix ran but the issue was still there; reverted
+    CONFLICT = "conflict"  # the fix brought back an issue that was already fixed; reverted
+    ROUND_LIMIT = "round-limit"  # the pipeline hit its maximum number of fix rounds
+    STOPPED = "stopped"  # fixing stopped early after a conflict, before reaching this issue
+
+
+class UnfixedIssue(StrictModel):
+    """A fixable issue that stays unfixed. It's still listed in ``issues`` as found."""
+
+    issue_id: str
+    rule_id: str
+    reason: UnfixedReason
+    message: str = Field(min_length=1)  # e.g. "The slices have no category field to plot."
+
+
 class AnalysisReport(StrictModel):
     spec_version: Literal["0.1"] = SPEC_VERSION
     issues: tuple[Issue, ...] = ()
     corrected: ChartSpec | None = None
     fixes: tuple[AppliedFix, ...] = ()
+    unfixed: tuple[UnfixedIssue, ...] = ()
     notices: tuple[Notice, ...] = ()  # e.g. data-sampled, unmodeled layers
 
     @computed_field  # type: ignore[prop-decorator]
@@ -72,6 +93,20 @@ class AnalysisReport(StrictModel):
             if fix.issue_id in fixed:
                 raise ValueError(f"issue {fix.issue_id!r} has more than one fix")
             fixed.add(fix.issue_id)
+        unfixed: set[str] = set()
+        for entry in self.unfixed:
+            issue = by_id.get(entry.issue_id)
+            if issue is None:
+                raise ValueError(f"unfixed entry refers to unknown issue {entry.issue_id!r}")
+            if not issue.fixable:
+                raise ValueError(f"issue {entry.issue_id!r} is not fixable, so it can't be unfixed")
+            if entry.rule_id != issue.rule_id:
+                raise ValueError(f"unfixed entry for {entry.issue_id!r} names a different rule")
+            if entry.issue_id in fixed:
+                raise ValueError(f"issue {entry.issue_id!r} is both fixed and unfixed")
+            if entry.issue_id in unfixed:
+                raise ValueError(f"issue {entry.issue_id!r} is listed as unfixed twice")
+            unfixed.add(entry.issue_id)
         if self.fixes and self.corrected is None:
             raise ValueError("a report with fixes must include the corrected spec")
         return self

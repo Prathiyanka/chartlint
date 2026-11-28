@@ -40,4 +40,23 @@ describe('IssueList', () => {
     render(<IssueList issues={[truncatedIssue]} fixes={[]} />)
     expect(screen.queryByText(/Fixed:/)).not.toBeInTheDocument()
   })
+
+  it('explains why a fixable issue was not fixed', () => {
+    render(
+      <IssueList
+        issues={[truncatedIssue]}
+        fixes={[]}
+        unfixed={[
+          {
+            issue_id: truncatedIssue.id,
+            rule_id: truncatedIssue.rule_id,
+            reason: 'declined',
+            message: 'The slices have no category field to plot.',
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Not fixed automatically.')).toBeInTheDocument()
+    expect(screen.getByText(/no category field/)).toBeInTheDocument()
+  })
 })

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from chartlint.analysis import RuleEngine, discover_rules, run_pipeline
+from chartlint.analysis import NotFixable, RuleEngine, discover_rules, run_pipeline
 from chartlint.rules import truncated_y_axis
 from chartlint.rules.truncated_y_axis import RULE
 from chartlint.spec import (
@@ -26,6 +26,7 @@ from chartlint.spec import (
     SpecMeta,
     ValueSource,
 )
+from chartlint.testing import fix_one, only_issue
 
 DOMAIN = "/layers/0/encoding/y/scale/domain"
 ENGINE = RuleEngine([RULE])
@@ -190,8 +191,8 @@ def test_strength_grows_smoothly_with_the_axis_start() -> None:
 
 def test_check_is_pure(bar_spec: ChartSpec) -> None:
     before = bar_spec.model_dump()
-    first = truncated_y_axis.check(bar_spec)
-    assert truncated_y_axis.check(bar_spec) == first
+    first = truncated_y_axis.check(bar_spec, RULE.defaults)
+    assert truncated_y_axis.check(bar_spec, RULE.defaults) == first
     assert bar_spec.model_dump() == before
 
 
@@ -199,10 +200,7 @@ def test_check_is_pure(bar_spec: ChartSpec) -> None:
 
 
 def _fixed(spec: ChartSpec) -> ChartSpec:
-    [issue] = ENGINE.analyze(spec)
-    result = ENGINE.fix(spec, issue)
-    assert result is not None
-    return result[0]
+    return fix_one(ENGINE, spec, only_issue(ENGINE, spec))[0]
 
 
 def test_fix_starts_axis_at_zero_and_keeps_far_end() -> None:
@@ -227,10 +225,7 @@ def test_fix_for_negative_data() -> None:
 
 def test_fix_records_changes_and_marks_provenance() -> None:
     spec = chart([96, 99], (95, 100))
-    [issue] = ENGINE.analyze(spec)
-    result = ENGINE.fix(spec, issue)
-    assert result is not None
-    fixed, applied = result
+    fixed, applied = fix_one(ENGINE, spec, only_issue(ENGINE, spec))
     assert applied.description == "Start the y-axis at 0"
     assert [(c.path, c.before, c.after) for c in applied.changes] == [
         (DOMAIN, [95.0, 100.0], [0.0, 100.0]),
@@ -267,9 +262,9 @@ def test_fix_refuses_a_stale_or_bogus_issue() -> None:
     spec = chart([96, 99], (95, 100))
     [issue] = ENGINE.analyze(spec)
     bogus = issue.model_copy(update={"evidence": {"layer": 7}})
-    assert ENGINE.fix(spec, bogus) is None
+    assert isinstance(ENGINE.fix(spec, bogus), NotFixable)
     honest = chart([96, 99], (0, 100))
-    assert ENGINE.fix(honest, issue) is None  # nothing to change any more
+    assert isinstance(ENGINE.fix(honest, issue), NotFixable)  # nothing to change any more
 
 
 def test_rule_is_discovered_automatically() -> None:

@@ -48,7 +48,7 @@ from chartlint.spec.issue import (
 from chartlint.spec.notice import Notice
 from chartlint.spec.pointer import JsonPointer, PointerError
 from chartlint.spec.provenance import EXPLICIT_PROVENANCE, FieldProvenance, ValueSource
-from chartlint.spec.report import AnalysisReport, AppliedFix
+from chartlint.spec.report import AnalysisReport, AppliedFix, UnfixedIssue, UnfixedReason
 from chartlint.spec.score import ScoreBreakdown, ScoreContribution, score_issues
 
 __all__ = [
@@ -96,6 +96,8 @@ __all__ = [
     "SourceKind",
     "SpecMeta",
     "TemporalStats",
+    "UnfixedIssue",
+    "UnfixedReason",
     "ValueSource",
     "replace_at",
     "score_issues",

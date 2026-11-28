@@ -1,6 +1,12 @@
-import { ArrowRight, CircleCheck, Wrench } from 'lucide-react'
+import { ArrowRight, CircleAlert, CircleCheck, Wrench } from 'lucide-react'
 
-import type { AppliedFix, Change, Issue, Severity } from '@/generated/analyze-response'
+import type {
+  AppliedFix,
+  Change,
+  Issue,
+  Severity,
+  UnfixedIssue,
+} from '@/generated/analyze-response'
 import { changeLabel, formatValue } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -38,9 +44,10 @@ function ChangeRow({ change }: { change: Change }) {
 interface IssueListProps {
   issues: Issue[]
   fixes: AppliedFix[]
+  unfixed?: UnfixedIssue[]
 }
 
-export function IssueList({ issues, fixes }: IssueListProps) {
+export function IssueList({ issues, fixes, unfixed = [] }: IssueListProps) {
   if (issues.length === 0) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -50,10 +57,12 @@ export function IssueList({ issues, fixes }: IssueListProps) {
     )
   }
   const fixFor = new Map(fixes.map((fix) => [fix.issue_id, fix]))
+  const unfixedFor = new Map(unfixed.map((entry) => [entry.issue_id, entry]))
   return (
     <ul className="divide-y" aria-label="Issues">
       {issues.map((issue) => {
         const fix = fixFor.get(issue.id)
+        const notFixed = unfixedFor.get(issue.id)
         return (
           <li key={issue.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-3">
@@ -78,6 +87,15 @@ export function IssueList({ issues, fixes }: IssueListProps) {
                   ))}
                 </ul>
               </div>
+            )}
+            {notFixed && (
+              <p className="flex items-start gap-1.5 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
+                <CircleAlert className="mt-px size-3.5 shrink-0" />
+                <span>
+                  <span className="font-medium text-foreground">Not fixed automatically.</span>{' '}
+                  {notFixed.message}
+                </span>
+              </p>
             )}
           </li>
         )

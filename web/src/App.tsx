@@ -151,7 +151,7 @@ export default function App() {
               {report && (
                 <>
                   <ScoreSummary score={report.score} issues={report.issues} />
-                  <IssueList issues={report.issues} fixes={report.fixes} />
+                  <IssueList issues={report.issues} fixes={report.fixes} unfixed={report.unfixed} />
                   {report.notices.length > 0 && (
                     <ul className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
                       {report.notices.map((notice, i) => (

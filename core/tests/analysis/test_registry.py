@@ -1,14 +1,17 @@
+import importlib
+import pkgutil
 import textwrap
 import uuid
 from pathlib import Path
 
 import pytest
 
-from chartlint.analysis import RegistryError, discover_rules
+import chartlint.rules
+from chartlint.analysis import RegistryError, Rule, discover_rules
 
 RULE_TEMPLATE = """
 from chartlint.analysis import Rule
-RULE = Rule(id="{rule_id}", title="t", rationale="r", check=lambda spec: [])
+RULE = Rule(id="{rule_id}", title="t", rationale="r", check=lambda spec, settings: [])
 """
 
 
@@ -65,3 +68,18 @@ def test_non_package_is_an_error() -> None:
 def test_builtin_rules_are_discoverable() -> None:
     rules = discover_rules()
     assert all(r.id for r in rules)
+
+
+def test_every_builtin_rule_module_exports_a_rule_with_a_unique_id() -> None:
+    """Checked directly, without discover_rules, so a discovery bug can't hide a bad module."""
+    modules = [m.name for m in pkgutil.iter_modules(chartlint.rules.__path__)]
+    public = [name for name in modules if not name.startswith("_")]
+    assert public, "expected at least one built-in rule module"
+    ids = []
+    for name in public:
+        module = importlib.import_module(f"chartlint.rules.{name}")
+        rule = getattr(module, "RULE", None)
+        assert isinstance(rule, Rule), f"chartlint.rules.{name} must define RULE = Rule(...)"
+        ids.append(rule.id)
+    assert len(ids) == len(set(ids)), f"duplicate rule ids: {sorted(ids)}"
+    assert sorted(ids) == [r.id for r in discover_rules()]

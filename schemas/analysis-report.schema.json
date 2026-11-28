@@ -1429,6 +1429,48 @@
       "title": "TemporalStats",
       "type": "object"
     },
+    "UnfixedIssue": {
+      "additionalProperties": false,
+      "description": "A fixable issue that stays unfixed. It's still listed in ``issues`` as found.",
+      "properties": {
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/UnfixedReason"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "rule_id",
+        "reason",
+        "message"
+      ],
+      "title": "UnfixedIssue",
+      "type": "object"
+    },
+    "UnfixedReason": {
+      "description": "Why a fixable issue has no fix in the report.",
+      "enum": [
+        "declined",
+        "ineffective",
+        "conflict",
+        "round-limit",
+        "stopped"
+      ],
+      "title": "UnfixedReason",
+      "type": "string"
+    },
     "ValueSource": {
       "enum": [
         "explicit",
@@ -1476,6 +1518,14 @@
       "title": "Fixes",
       "type": "array"
     },
+    "unfixed": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/UnfixedIssue"
+      },
+      "title": "Unfixed",
+      "type": "array"
+    },
     "notices": {
       "default": [],
       "items": {
@@ -1495,6 +1545,7 @@
     "issues",
     "corrected",
     "fixes",
+    "unfixed",
     "notices",
     "score"
   ],

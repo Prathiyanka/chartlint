@@ -32,13 +32,21 @@ These interfaces are fixed now, so the Stage 2 components can plug in without re
 - The Stage 2 ML classifier will be another Analyzer, passed to `run_pipeline(..., extra_analyzers=[...])`.
 
 ### `Rule`
-`Rule(id, title, rationale, check, fix=None)`, defined as a module-level `RULE` in its own module under `chartlint/rules/`. `discover_rules()` scans that package with `pkgutil`. It's a pure scan with no global registry, so adding a rule means adding a file.
+`Rule(id, title, rationale, check, fix=None, defaults=NoSettings())`, defined as a module-level `RULE` in its own module under `chartlint/rules/`. `discover_rules()` scans that package with `pkgutil`. It's a pure scan with no global registry, so adding a rule means adding a file.
 
-- `check(spec) -> Iterable[Issue]` is a pure function of the spec.
-- `fix(editor, issue) -> str | None` receives a `SpecEditor`, not a spec it could return. The editor's only write method is `editor.set(pointer, value)`, which calls `replace_at`. So every fix is re-validated, provenance-aware and recorded as `Change`s, and the fixer returns a human-readable description.
+- `check(spec, settings) -> Iterable[Issue]` is a pure function of its inputs.
+- `fix(editor, issue, settings) -> str | NotFixable` receives a `SpecEditor`, not a spec it could return. The editor's only write method is `editor.set(pointer, value)`, which calls `replace_at`. So every fix is re-validated, provenance-aware and recorded as `Change`s. The fixer returns a human-readable description, or `NotFixable(reason)` to decline (for example, a pie with no category field can't become a bar chart). A declined issue stays in the report, listed in `report.unfixed` with its reason.
+- **Settings.** A rule's thresholds (maximum pie slices, aspect-ratio limits, ...) live in a frozen `RuleSettings` model, and `defaults` holds the rule's own values. `RuleEngine(rules, settings={"rule-id": {...}})` overrides them, validated against the rule's model, and unknown rule ids are an error. `engine.with_settings(...)` returns a new engine, which is what what-if controls will use. Because settings are per rule and declared next to the rule, adding a rule still touches only one file.
 
 ### Pipeline and fixing
-`run_pipeline` first analyzes, then fixes **one issue per round**. Each round re-analyzes the current spec and fixes the strongest remaining original issue. Fixers always see fresh evidence, and an issue that an earlier fix already resolved disappears instead of being fixed twice. Every fix is tested with *fix, re-analyze, assert the issue is gone*.
+`run_pipeline` first analyzes, then fixes **one issue per round**, re-analyzing after every fix.
+
+- **Deterministic order.** Issues are ordered by strength (strongest first), then rule id, then issue id. The same input always gives the same fixes in the same order, whatever order the rules were registered in.
+- **Resolved issues drop out.** An issue that an earlier fix already resolved disappears instead of being fixed twice.
+- **Every fix is checked.** If the target issue survives its own fix, the fix is *ineffective* and is undone. If a fix brings back an issue that an earlier round fixed, two fixes are undoing each other. That's a *conflict*: the fix is undone and the loop stops, because continuing would only cycle.
+- **Bounded.** At most `max_rounds` (default 20) fixes are attempted. Anything still live after that is reported as unfixed with reason `round-limit`.
+
+Every fixable issue ends in exactly one state: fixed (`report.fixes`), unfixed with a reason (`declined`, `ineffective`, `conflict`, `round-limit` or `stopped`, in `report.unfixed`), or resolved by an earlier fix. Every rule's fix is tested with *fix, re-analyze, assert the issue is gone* (`chartlint.testing.assert_round_trip`).
 
 ### `Recommender` (Stage 2)
 `recommend(table, goal) -> list[ChartSpec]`. Because its output is an ordinary ChartSpec, recommendations go through the same lint pipeline, so ChartLint never recommends a misleading chart.

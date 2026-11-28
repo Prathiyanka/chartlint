@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from chartlint.analysis import Rule, RuleEngine
+from chartlint.analysis import NoSettings, Rule, RuleEngine
 from chartlint.spec import ChartSpec, Issue
 from chartlint_api.main import create_app
 from chartlint_api.schema import build_json_schemas
@@ -94,7 +94,7 @@ def test_sampling_notice_is_returned(client: TestClient) -> None:
 
 
 def test_rule_bug_is_a_500_not_a_crash() -> None:
-    def broken(spec: ChartSpec) -> list[Issue]:
+    def broken(spec: ChartSpec, settings: NoSettings) -> list[Issue]:
         raise RuntimeError("boom")
 
     engine = RuleEngine([Rule(id="broken", title="t", rationale="r", check=broken)])

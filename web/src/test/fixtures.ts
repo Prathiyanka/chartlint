@@ -31,6 +31,7 @@ export const misleadingResponse: AnalyzeResponse = {
         ],
       },
     ],
+    unfixed: [],
     notices: [],
     score: {
       score: 100 / 109,
@@ -47,6 +48,7 @@ export const honestResponse: AnalyzeResponse = {
     issues: [],
     corrected: null,
     fixes: [],
+    unfixed: [],
     notices: [],
     score: { score: 0, contributions: [] },
   },
