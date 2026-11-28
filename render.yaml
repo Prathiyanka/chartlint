@@ -1,0 +1,18 @@
+# Render Blueprint for the ChartLint API. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: chartlint-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Your Vercel URL, e.g. https://chartlint.vercel.app (comma-separate several).
+      - key: CHARTLINT_CORS_ORIGINS
+        sync: false
+      - key: CHARTLINT_MAX_BODY_BYTES
+        value: "5000000"
+      - key: CHARTLINT_DOCS
+        value: "false"

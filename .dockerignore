@@ -1,0 +1,9 @@
+# Only core/, api/ and the lockfile go into the API image.
+*
+!pyproject.toml
+!uv.lock
+!core/pyproject.toml
+!core/src/**
+!api/pyproject.toml
+!api/src/**
+**/__pycache__
