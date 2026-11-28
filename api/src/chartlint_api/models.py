@@ -56,7 +56,7 @@ class RuleSummary(_Response):
 
 
 class ErrorDetail(_Response):
-    code: Literal["unsupported", "invalid", "rule-error"]
+    code: Literal["unsupported", "invalid", "rule-error", "too-large"]
     message: str
     path: str = ""
 

@@ -1,6 +1,8 @@
 """FastAPI application factory.
 
-Run locally with: ``uv run uvicorn chartlint_api.main:app --reload``
+Run locally with: ``uv run uvicorn chartlint_api.main:app --reload``. Production settings
+(allowed origins, body limit, docs) come from environment variables; see
+:mod:`chartlint_api.config`.
 """
 
 from typing import Literal, cast
@@ -8,12 +10,15 @@ from typing import Literal, cast
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
 import chartlint
 from chartlint.adapters import AdapterError, parse_vega_lite, to_vega_lite
 from chartlint.analysis import RuleEngine, RuleError, describe_settings, run_pipeline
+from chartlint_api.config import ApiConfig
+from chartlint_api.limits import BodySizeLimit
 from chartlint_api.models import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -30,23 +35,34 @@ class HealthResponse(BaseModel):
 
 def _error(status: int, code: str, message: str, path: str = "") -> JSONResponse:
     detail = ErrorDetail(
-        code=cast(Literal["unsupported", "invalid", "rule-error"], code),
+        code=cast(Literal["unsupported", "invalid", "rule-error", "too-large"], code),
         message=message,
         path=path,
     )
     return JSONResponse(status_code=status, content=ErrorResponse(detail=detail).model_dump())
 
 
-def create_app(engine: RuleEngine | None = None) -> FastAPI:
+def create_app(engine: RuleEngine | None = None, config: ApiConfig | None = None) -> FastAPI:
     """Build the app. Rules are discovered once at startup and reused for every request."""
     rules = engine or RuleEngine()
-    app = FastAPI(title="ChartLint API", version=chartlint.__version__)
+    config = config or ApiConfig.from_env()
+    app = FastAPI(
+        title="ChartLint API",
+        version=chartlint.__version__,
+        docs_url="/docs" if config.docs else None,
+        redoc_url="/redoc" if config.docs else None,
+        openapi_url="/openapi.json" if config.docs else None,
+    )
+    # Starlette runs the last-added middleware first: size limit, then CORS, then gzip.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=list(config.cors_origins),
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        max_age=600,
     )
+    app.add_middleware(BodySizeLimit, max_bytes=config.max_body_bytes)
 
     @app.exception_handler(RequestValidationError)
     async def request_shape_error(request: Request, exc: RequestValidationError) -> JSONResponse:
