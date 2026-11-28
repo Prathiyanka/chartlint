@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChartComparison } from '@/components/chart-comparison'
 import { ExampleGallery } from '@/components/example-gallery'
 import { IssueList } from '@/components/issue-list'
+import { Logo } from '@/components/logo'
 import { ScoreSummary } from '@/components/score-summary'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -181,33 +182,41 @@ export default function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="border-b">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/60">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-          <span className="text-sm font-semibold tracking-tight">ChartLint</span>
-          <ThemeToggle />
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <Logo className="size-6" />
+            ChartLint
+          </span>
+          <nav aria-label="Site" className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" asChild>
+              <a href="https://github.com/Prathiyanka/chartlint" target="_blank" rel="noreferrer">
+                GitHub
+              </a>
+            </Button>
+            <ThemeToggle />
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8">
-        <div className="max-w-2xl space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-10">
+        <div className="max-w-2xl space-y-3">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             Find out how a chart misleads, and see the honest version.
           </h1>
-          <p className="text-pretty text-muted-foreground">
-            Paste a Vega-Lite spec. ChartLint explains what's misleading about it and shows a
-            corrected chart side by side.
+          <p className="text-pretty text-muted-foreground sm:text-lg">
+            ChartLint checks a Vega-Lite chart for nine common distortions, explains each one in
+            plain language, and draws a corrected chart you can compare with the original.
           </p>
         </div>
 
-        <section aria-labelledby="gallery-heading" className="space-y-3">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="gallery-heading" className="text-sm font-medium">
-              Try a misleading chart
-            </h2>
-            <p className="text-xs text-muted-foreground">One click loads and analyzes it.</p>
-          </div>
-          <ExampleGallery examples={EXAMPLES} activeId={activeExample} onLoad={loadExample} />
-        </section>
+        <ExampleGallery examples={EXAMPLES} activeId={activeExample} onLoad={loadExample} />
 
         {shown && report && (
           <div
@@ -340,6 +349,13 @@ export default function App() {
           </Card>
         </div>
       </main>
+
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:justify-between">
+          <p>Rules run on the server; nothing you paste is stored.</p>
+          <p>FastAPI · Pydantic · React · Vega-Lite · MIT licensed</p>
+        </div>
+      </footer>
     </div>
   )
 }

@@ -21,9 +21,9 @@ export function exampleText(example: Example): string {
   return JSON.stringify(example.spec, null, 2)
 }
 
-/** "truncated-y-axis" → "Truncated y-axis". */
+/** "truncated-y-axis" → "Truncated y-axis" (axis names keep their hyphen). */
 export function ruleLabel(ruleId: string): string {
-  const words = ruleId.replace(/-/g, ' ')
+  const words = ruleId.replace(/-/g, ' ').replace(/\b([xy]) axis\b/g, '$1-axis')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

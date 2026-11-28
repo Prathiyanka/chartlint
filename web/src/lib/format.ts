@@ -18,6 +18,7 @@ const CHANGE_LABELS: [RegExp, (channel: string) => string][] = [
   [/^\/(layers)$/, () => 'layers'],
   [/^\/layers\/\d+$/, () => 'layer'],
   [/^\/(resolve)$/, () => 'axis sharing'],
+  [/^\/resolve\/(x|y)$/, (channel) => `${channel}-axes`],
 ]
 
 /** A readable label for a JSON Pointer, e.g. "/layers/0/encoding/y/scale/domain" → "y-axis range". */

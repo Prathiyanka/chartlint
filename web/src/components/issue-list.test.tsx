@@ -11,6 +11,8 @@ describe('changeLabel', () => {
   it.each([
     ['/layers/0/encoding/y/scale/domain', 'y-axis range'],
     ['/layers/1/encoding/x/scale/zero', 'x-axis includes zero'],
+    ['/resolve/y', 'y-axes'],
+    ['/layers/0/encoding/x/axis/format', 'x-axis number format'],
     ['/title', '/title'],
   ])('%s → %s', (path, label) => {
     expect(changeLabel(path)).toBe(label)

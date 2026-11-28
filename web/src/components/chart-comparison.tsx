@@ -55,7 +55,7 @@ export function ChartComparison({ original, corrected, highlight }: ChartCompari
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <p className="text-sm text-muted-foreground">
           {mode === 'slider'
             ? 'Drag the divider, or focus it and use the arrow keys.'
@@ -159,55 +159,58 @@ function SliderView({
   return (
     // The frame shrinks to the charts' width, so the divider's percentage is a share of
     // the chart rather than of the card (a narrow chart would otherwise hide behind 50%).
-    <div className="mx-auto w-fit max-w-full space-y-2">
-      <div className="flex justify-between gap-6">
-        <PaneLabel>Original</PaneLabel>
-        <PaneLabel>Corrected</PaneLabel>
-      </div>
-      <div
-        ref={frame}
-        data-testid="comparison-frame"
-        className="group relative cursor-ew-resize touch-none overflow-hidden rounded-lg select-none"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={stopDragging}
-        onPointerCancel={stopDragging}
-      >
-        <div className="grid *:col-start-1 *:row-start-1">
-          <div>
-            <VegaChart spec={original} label="Original chart" highlight={highlight} />
-          </div>
-          <div
-            className="bg-card"
-            data-testid="corrected-pane"
-            style={{ clipPath: `inset(0 0 0 ${String(position)}%)` }}
-          >
-            <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} />
-          </div>
+    // On narrow screens the whole frame scrolls sideways instead of clipping the chart.
+    <div className="-mx-1 overflow-x-auto px-1 pb-1">
+      <div className="mx-auto w-fit space-y-2">
+        <div className="flex justify-between gap-6">
+          <PaneLabel>Original</PaneLabel>
+          <PaneLabel>Corrected</PaneLabel>
         </div>
         <div
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-foreground/70"
-          style={{ left: `${String(position)}%` }}
+          ref={frame}
+          data-testid="comparison-frame"
+          className="group relative cursor-ew-resize touch-none overflow-hidden rounded-lg select-none"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={stopDragging}
+          onPointerCancel={stopDragging}
         >
-          <span className="absolute top-1/2 left-1/2 flex h-8 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-shadow group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50">
-            <GripVertical className="size-3.5" />
-          </span>
+          <div className="grid *:col-start-1 *:row-start-1">
+            <div>
+              <VegaChart spec={original} label="Original chart" highlight={highlight} />
+            </div>
+            <div
+              className="bg-card"
+              data-testid="corrected-pane"
+              style={{ clipPath: `inset(0 0 0 ${String(position)}%)` }}
+            >
+              <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} />
+            </div>
+          </div>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-foreground/70"
+            style={{ left: `${String(position)}%` }}
+          >
+            <span className="absolute top-1/2 left-1/2 flex h-8 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-shadow group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50">
+              <GripVertical className="size-3.5" />
+            </span>
+          </div>
+          <input
+            ref={input}
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={position}
+            aria-label="Divider between the original and corrected charts"
+            aria-valuetext={`${String(100 - position)}% corrected`}
+            className="sr-only"
+            onChange={(event) => {
+              setPosition(Number(event.target.value))
+            }}
+          />
         </div>
-        <input
-          ref={input}
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={position}
-          aria-label="Divider between the original and corrected charts"
-          aria-valuetext={`${String(100 - position)}% corrected`}
-          className="sr-only"
-          onChange={(event) => {
-            setPosition(Number(event.target.value))
-          }}
-        />
       </div>
     </div>
   )
