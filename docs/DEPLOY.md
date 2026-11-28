@@ -52,14 +52,15 @@ Free-plan terms change, so check each host's pricing page before you rely on the
 ## 1. Deploy the API to Render
 
 > **Live instance:** the API runs at `https://chartlint-api.onrender.com` and the web app
-> at `https://chartlint.vercel.app`. Both were set up with the steps below, with two
-> differences. Render's blueprint was created from the **public repository URL** (the
-> "Public Git Repository" box), which needs no GitHub app permissions but means Render
-> doesn't auto-deploy on push: use **Manual Deploy** or connect GitHub later. Vercel was
-> set up with the CLI from the repo root (`vercel project create chartlint`, `vercel link`,
-> `vercel project update chartlint --root-directory web --framework vite`, `vercel env add
-> VITE_API_URL production`, `vercel deploy --prod`); `.vercelignore` keeps the Python
-> side out of the upload. Without `vercel git connect` it doesn't deploy on push either.
+> at `https://chartlint.vercel.app`. Both deploy automatically on every push to `main`.
+> Each host's GitHub app is installed with access to **only** the chartlint repository
+> (GitHub → Settings → Applications → Installed GitHub Apps). Vercel was set up with the
+> CLI from the repo root (`vercel project create chartlint`, `vercel link`, `vercel project
+> update chartlint --root-directory web --framework vite`, `vercel env add VITE_API_URL
+> production`, `vercel deploy --prod`, then `vercel git connect`); `.vercelignore` keeps
+> the Python side out of CLI uploads. On Render, if you change the service's source in
+> **Settings → Source**, choose the **Docker** runtime: the dialog defaults to Python and
+> would replace the Dockerfile build.
 
 1. Sign in at [render.com](https://render.com) with GitHub, and allow it to read the
    `chartlint` repository.
