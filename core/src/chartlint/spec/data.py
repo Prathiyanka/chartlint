@@ -40,6 +40,11 @@ class NumericStats(StrictModel):
     max: float
     sum: float
     monotonic: Monotonic
+    # Gaps between consecutive *distinct* sorted values. None if fewer than 2 distinct.
+    # Lets rules judge spacing (e.g. years 2010, 2015, 2020, 2021) without raw columns.
+    min_gap: float | None
+    max_gap: float | None
+    integers: bool  # every value is a whole number (e.g. could be a year)
 
 
 class TemporalStats(StrictModel):
@@ -90,8 +95,15 @@ def _numeric_stats(values: Sequence[Scalar]) -> NumericStats | None:
     ):
         return None
     nums = [float(v) for v in values if isinstance(v, int | float)]
+    gaps = [b - a for a, b in itertools.pairwise(sorted(set(nums)))]
     return NumericStats(
-        min=min(nums), max=max(nums), sum=math.fsum(nums), monotonic=_monotonic(nums)
+        min=min(nums),
+        max=max(nums),
+        sum=math.fsum(nums),
+        monotonic=_monotonic(nums),
+        min_gap=min(gaps) if gaps else None,
+        max_gap=max(gaps) if gaps else None,
+        integers=all(n.is_integer() for n in nums),
     )
 
 

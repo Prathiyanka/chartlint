@@ -145,6 +145,9 @@ export interface NumericStats {
   max: number
   sum: number
   monotonic: Monotonic
+  min_gap: number | null
+  max_gap: number | null
+  integers: boolean
 }
 export interface TemporalStats {
   min: string

@@ -13,7 +13,7 @@
 | `truncated-y-axis` | Bar or area chart whose y-axis doesn't start at 0 | Bar length encodes magnitude, so a non-zero baseline exaggerates differences | Start the axis at 0 |
 | `truncated-x-axis` | The same, on horizontal bars | Same reason, rotated | Start the axis at 0 |
 | `dual-axis-mismatch` | Independent y-axes zoomed by very different amounts | Two arbitrary scales can make any two series look correlated | Index both series to 100 on one shared axis (falls back to starting both axes at 0 when a series starts at 0 or crosses zero) |
-| `uneven-time-intervals` | Dates drawn as evenly spaced categories, or out of order | Equal spacing for unequal gaps distorts the rate of change | Use a time scale, or sort the dates |
+| `uneven-time-intervals` | Dates (or whole-number years like 2010, 2015, 2020, 2021) drawn as evenly spaced categories, or out of order | Equal spacing for unequal gaps distorts the rate of change | Use a time scale (a continuous axis for years), or sort the dates |
 | `inverted-axis` | Upside-down y-axis, or time running right to left | Flips the reader's sense of "up = more" | Point the axis the usual way |
 | `pie-chart` | Too many slices, or percentages that don't sum to 100% | People compare angles poorly, and parts that don't make a whole aren't a pie | Redraw as a bar chart |
 | `area-encoding` | Marker radius (not area) proportional to the value | Area grows with the square, so differences look squared | Scale area with the value |

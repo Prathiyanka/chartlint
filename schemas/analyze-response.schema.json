@@ -1095,13 +1095,42 @@
         },
         "monotonic": {
           "$ref": "#/$defs/Monotonic"
+        },
+        "min_gap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Gap"
+        },
+        "max_gap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Gap"
+        },
+        "integers": {
+          "title": "Integers",
+          "type": "boolean"
         }
       },
       "required": [
         "min",
         "max",
         "sum",
-        "monotonic"
+        "monotonic",
+        "min_gap",
+        "max_gap",
+        "integers"
       ],
       "title": "NumericStats",
       "type": "object"

@@ -45,6 +45,36 @@ def test_monotonicity(values: list[int], expected: Monotonic) -> None:
     assert numeric.monotonic is expected
 
 
+def test_numeric_gaps_between_distinct_sorted_values() -> None:
+    numeric = compute_column_stats([2021, 2010, 2015, 2020, 2015]).numeric
+    assert numeric is not None
+    assert (numeric.min_gap, numeric.max_gap) == (1, 5)
+    assert numeric.integers is True
+
+
+@pytest.mark.parametrize("values", [[7], [3, 3]])
+def test_numeric_gaps_need_two_distinct_values(values: list[int]) -> None:
+    numeric = compute_column_stats(values).numeric
+    assert numeric is not None
+    assert (numeric.min_gap, numeric.max_gap) == (None, None)
+
+
+def test_fractional_values_are_not_integers() -> None:
+    numeric = compute_column_stats([2010, 2010.5]).numeric
+    assert numeric is not None
+    assert numeric.integers is False
+    assert compute_column_stats([2010.0, 2011.0]).numeric.integers is True  # type: ignore[union-attr]
+
+
+def test_numeric_gaps_use_all_rows_before_sampling() -> None:
+    years = [2000, 2001, 2002, 2003, 2010]
+    data = Dataset.from_columns({"year": years}, max_rows=2)
+    assert data.columns["year"] == (2000, 2010)
+    numeric = data.stats["year"].numeric
+    assert numeric is not None
+    assert (numeric.min_gap, numeric.max_gap) == (1, 7)
+
+
 def test_temporal_stats_range_gaps_and_order() -> None:
     s = compute_column_stats(["2020-01-01", "2020-03-01", "2020-02-01", "2020-03-01"])
     t = s.temporal

@@ -10,6 +10,13 @@ the dates out of sequence, the line jumps back and forth in time.
 A continuous time scale (``type: temporal``) spaces dates by their actual distance, so
 it's honest by construction. Only the x-axis is checked, since that's where time goes.
 
+**What counts as time.** ISO date strings always do. A numeric field does when it's
+marked temporal (Vega-Lite reads the numbers as epoch milliseconds), or when every value
+is a whole number in a plausible year range (``min_year`` to ``max_year``), like 2010,
+2015, 2020, 2021. Gaps come from the full-data stats either way, so sampling can't hide
+a gap. The fix for numeric years is a continuous *quantitative* axis, not a temporal one,
+because Vega-Lite would read the number 2010 as 2010 milliseconds after 1970.
+
 **Strength** has two parts, combined like independent problems:
 
 * **Uneven gaps.** The irregularity is ``largest gap / smallest gap`` between consecutive
@@ -25,18 +32,20 @@ from __future__ import annotations
 import itertools
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import Field, model_validator
 
 from chartlint.analysis import NotFixable, Rule, RuleSettings, SpecEditor, issue_id
 from chartlint.spec import (
+    Axis,
     AxisRegion,
     ChartSpec,
+    ColumnStats,
     FieldEncoding,
     FieldType,
     Issue,
     ScaleType,
-    TemporalStats,
     parse_iso_ms,
 )
 from chartlint.spec.pointer import join_pointer
@@ -45,17 +54,44 @@ RULE_ID = "uneven-time-intervals"
 _DISCRETE_TYPES = frozenset({FieldType.ORDINAL, FieldType.NOMINAL})
 _DISCRETE_SCALES = frozenset({ScaleType.BAND, ScaleType.POINT})
 _DAY_MS = 86_400_000.0
+_YEAR_MS = 365.25 * _DAY_MS
 
 
 class UnevenTimeIntervalsSettings(RuleSettings):
-    gap_tolerance: float = Field(default=0.25, ge=0)  # gaps within 25% of each other are even
-    irregularity_for_max_strength: float = Field(default=4.0, gt=1)
-    out_of_order_strength: float = Field(default=0.8, ge=0, le=1)
+    gap_tolerance: float = Field(
+        default=0.25,
+        ge=0,
+        le=10,
+        description="How much gaps may differ (as a fraction) and still count as even.",
+    )
+    irregularity_for_max_strength: float = Field(
+        default=4.0,
+        gt=1,
+        le=100,
+        description="Largest-to-smallest gap ratio at which the issue reaches full strength.",
+    )
+    out_of_order_strength: float = Field(
+        default=0.8, ge=0, le=1, description="Strength of dates sorted out of order."
+    )
+    min_year: int = Field(
+        default=1500,
+        ge=0,
+        le=9999,
+        description="Smallest whole number read as a year on a category axis.",
+    )
+    max_year: int = Field(
+        default=2200,
+        ge=0,
+        le=9999,
+        description="Largest whole number read as a year on a category axis.",
+    )
 
     @model_validator(mode="after")
     def _ordered(self) -> UnevenTimeIntervalsSettings:
         if self.irregularity_for_max_strength <= 1 + self.gap_tolerance:
             raise ValueError("irregularity_for_max_strength must exceed 1 + gap_tolerance")
+        if self.min_year >= self.max_year:
+            raise ValueError("min_year must be less than max_year")
         return self
 
 
@@ -77,11 +113,42 @@ class _Gaps:
         return self.longest_ms / self.shortest_ms
 
 
-def _gaps(temporal: TemporalStats) -> _Gaps | None:
-    shortest, longest = temporal.min_gap_ms, temporal.max_gap_ms
+@dataclass(frozen=True)
+class _Time:
+    """How a field's values are read as time: ISO dates, epoch ms, or whole-number years."""
+
+    kind: Literal["dates", "epoch", "years"]
+    gaps: _Gaps | None
+
+    def parse(self, category: str) -> float | None:
+        if self.kind == "dates":
+            return parse_iso_ms(category)
+        try:
+            return float(category)
+        except ValueError:
+            return None
+
+
+def _make_gaps(shortest: float | None, longest: float | None, unit_ms: float) -> _Gaps | None:
     if shortest is None or longest is None or shortest <= 0:
         return None
-    return _Gaps(shortest, longest)
+    return _Gaps(shortest * unit_ms, longest * unit_ms)
+
+
+def _as_time(
+    enc: FieldEncoding, stats: ColumnStats, settings: UnevenTimeIntervalsSettings
+) -> _Time | None:
+    if stats.temporal is not None:
+        t = stats.temporal
+        return _Time("dates", _make_gaps(t.min_gap_ms, t.max_gap_ms, 1.0))
+    n = stats.numeric
+    if n is None:
+        return None
+    if enc.type is FieldType.TEMPORAL:
+        return _Time("epoch", _make_gaps(n.min_gap, n.max_gap, 1.0))
+    if n.integers and settings.min_year <= n.min and n.max <= settings.max_year:
+        return _Time("years", _make_gaps(n.min_gap, n.max_gap, _YEAR_MS))
+    return None
 
 
 def _uneven_strength(irregularity: float, settings: UnevenTimeIntervalsSettings) -> float:
@@ -93,13 +160,13 @@ def _uneven_strength(irregularity: float, settings: UnevenTimeIntervalsSettings)
     )
 
 
-def _out_of_order(categories: tuple[str, ...] | None) -> tuple[str, str] | None:
+def _out_of_order(categories: tuple[str, ...] | None, time: _Time) -> tuple[str, str] | None:
     """The first adjacent pair of dates in the wrong order, if every category is a date."""
     if not categories:
         return None
     parsed: list[tuple[float, str]] = []
     for category in categories:
-        ms = parse_iso_ms(category)
+        ms = time.parse(category)
         if ms is None:
             return None
         parsed.append((ms, category))
@@ -141,13 +208,13 @@ def check(spec: ChartSpec, settings: UnevenTimeIntervalsSettings) -> list[Issue]
         x = layer.encoding.x
         if x is None or not _is_discrete(x):
             continue
-        temporal = spec.data.stats[x.field].temporal
-        if temporal is None:
+        time = _as_time(x, spec.data.stats[x.field], settings)
+        if time is None:
             continue
 
         parts: list[float] = []
         sentences: list[str] = []
-        gaps = _gaps(temporal)
+        gaps = time.gaps
         uneven = 0.0 if gaps is None else _uneven_strength(gaps.irregularity, settings)
         if gaps is not None and uneven > 0:
             parts.append(uneven)
@@ -157,7 +224,7 @@ def check(spec: ChartSpec, settings: UnevenTimeIntervalsSettings) -> list[Issue]
                 "A change over a long gap is drawn as steeply as one over a short gap, so "
                 "the rate of change is distorted."
             )
-        swapped = _out_of_order(x.scale.categories)
+        swapped = _out_of_order(x.scale.categories, time)
         if swapped is not None:
             parts.append(settings.out_of_order_strength)
             sentences.append(
@@ -176,6 +243,7 @@ def check(spec: ChartSpec, settings: UnevenTimeIntervalsSettings) -> list[Issue]
         evidence: dict[str, float | int | str | bool] = {
             "layer": index,
             "out_of_order": swapped is not None,
+            "time_kind": time.kind,
         }
         if gaps is not None:
             evidence["irregularity"] = round(gaps.irregularity, 3)
@@ -211,22 +279,32 @@ def fix(
     x = editor.spec.layers[index].encoding.x
     if x is None or not _is_discrete(x):
         return stale
-    temporal = editor.spec.data.stats[x.field].temporal
-    if temporal is None:
+    stats = editor.spec.data.stats[x.field]
+    time = _as_time(x, stats, settings)
+    if time is None:
         return stale
 
-    gaps = _gaps(temporal)
+    gaps = time.gaps
     if gaps is not None and _uneven_strength(gaps.irregularity, settings) > 0:
-        editor.set(_x_ptr(index, "type"), FieldType.TEMPORAL)
+        years = time.kind == "years"
+        editor.set(_x_ptr(index, "type"), FieldType.QUANTITATIVE if years else FieldType.TEMPORAL)
         if x.scale.type in _DISCRETE_SCALES:
             editor.set(_x_ptr(index, "scale", "type"), None)
         if x.scale.categories is not None:
             editor.set(_x_ptr(index, "scale", "categories"), None)
-        return "Space the dates by their real distance (a time scale)"
+        if not years:
+            return "Space the dates by their real distance (a time scale)"
+        assert stats.numeric is not None  # years are numeric by definition
+        editor.set(_x_ptr(index, "scale", "domain"), (stats.numeric.min, stats.numeric.max))
+        editor.set(_x_ptr(index, "scale", "zero"), False)
+        axis = x.axis or Axis(title=x.field)
+        passthrough = {**axis.vl_passthrough, "format": "d"}  # 2010, not 2,010
+        editor.set(_x_ptr(index, "axis"), axis.model_copy(update={"vl_passthrough": passthrough}))
+        return "Space the years by their real distance (a continuous axis)"
 
     categories = x.scale.categories
-    if categories is not None and _out_of_order(categories) is not None:
-        ordered = sorted(categories, key=lambda c: parse_iso_ms(c) or 0.0)
+    if categories is not None and _out_of_order(categories, time) is not None:
+        ordered = sorted(categories, key=lambda c: time.parse(c) or 0.0)
         editor.set(_x_ptr(index, "scale", "categories"), tuple(ordered))
         return "Put the dates in chronological order"
     return stale

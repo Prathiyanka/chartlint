@@ -38,8 +38,11 @@ YEARLY = ("2019-01-01", "2020-01-01", "2021-01-01", "2022-01-01")
 MONTHLY = ("2021-01-01", "2021-02-01", "2021-03-01", "2021-04-01")
 
 
+YEARS = (2010, 2015, 2020, 2021)
+
+
 def chart(
-    dates: Sequence[str] = UNEVEN,
+    dates: Sequence[str | int | float] = UNEVEN,
     *,
     x_type: FieldType = FieldType.ORDINAL,
     scale_type: ScaleType | None = None,
@@ -241,6 +244,123 @@ def test_vega_lite_round_trip_renders_a_time_axis() -> None:
     assert report.corrected is not None
     compiled: Any = to_vega_lite(report.corrected)
     assert compiled["layer"][0]["encoding"]["x"]["type"] == "temporal"
+    assert ENGINE.analyze(parse_vega_lite(compiled).spec) == []
+
+
+# --- whole-number years ---------------------------------------------------------------
+
+
+def test_numeric_years_with_uneven_gaps() -> None:
+    issue = only_issue(ENGINE, chart(YEARS))
+    assert issue.evidence["time_kind"] == "years"
+    assert issue.evidence["min_gap_days"] == 365.25
+    assert issue.evidence["max_gap_days"] == 5 * 365.25
+    assert issue.evidence["irregularity"] == 5
+    assert "range from 1 year to 5 years" in issue.explanation
+
+
+def test_evenly_spaced_years_are_fine() -> None:
+    assert ENGINE.analyze(chart((2019, 2020, 2021, 2022))) == []
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (1, 2, 5, 6),  # whole numbers, but not years
+        (2010.5, 2015, 2020, 2021),  # not whole numbers
+        (2010, 2015, 2020, 2300),  # past max_year
+    ],
+)
+def test_numbers_that_arent_years_are_skipped(values: tuple[float, ...]) -> None:
+    assert ENGINE.analyze(chart(values)) == []
+
+
+def test_year_range_comes_from_settings() -> None:
+    engine = RuleEngine([RULE], settings={RULE.id: {"min_year": 0, "max_year": 10}})
+    assert only_issue(engine, chart((1, 2, 5, 6))).evidence["time_kind"] == "years"
+    assert engine.analyze(chart(YEARS)) == []
+
+
+def test_settings_reject_an_empty_year_range() -> None:
+    with pytest.raises(ValidationError, match="min_year"):
+        UnevenTimeIntervalsSettings(min_year=2000, max_year=2000)
+
+
+def test_numeric_temporal_values_are_epoch_milliseconds() -> None:
+    day = 86_400_000
+    spec = chart((0, day, 2 * day, 30 * day), x_type=FieldType.TEMPORAL, scale_type=ScaleType.BAND)
+    issue = only_issue(ENGINE, spec)
+    assert issue.evidence["time_kind"] == "epoch"
+    assert issue.evidence["max_gap_days"] == 28
+
+
+def test_year_gaps_come_from_every_row_not_the_sample() -> None:
+    spec = chart(YEARS)
+    data = Dataset.from_columns(
+        {"t": [2000, 2001, 2002, 2003, 2004, 2020], "v": [0, 1, 2, 3, 4, 5]}, max_rows=2
+    )
+    sampled = ChartSpec.model_validate({**spec.model_dump(), "data": data.model_dump()})
+    assert sampled.data.columns["t"] == (2000, 2020)  # a sample alone looks even
+    assert only_issue(ENGINE, sampled).evidence["irregularity"] == 16
+
+
+def test_out_of_order_year_categories() -> None:
+    spec = chart((2019, 2020, 2021, 2022), categories=("2021", "2019", "2020", "2022"))
+    issue = only_issue(ENGINE, spec)
+    assert issue.title == "The time axis is out of order"
+    fixed, applied = fix_one(ENGINE, spec, issue)
+    assert applied.description == "Put the dates in chronological order"
+    x = fixed.layers[0].encoding.x
+    assert x is not None
+    assert x.scale.categories == ("2019", "2020", "2021", "2022")
+
+
+def test_fix_puts_years_on_a_continuous_axis() -> None:
+    spec = chart(YEARS, scale_type=ScaleType.POINT)
+    fixed, applied = fix_one(ENGINE, spec, only_issue(ENGINE, spec))
+    assert applied.description == "Space the years by their real distance (a continuous axis)"
+    x = fixed.layers[0].encoding.x
+    assert x is not None
+    assert (x.type, x.scale.type, x.scale.domain, x.scale.zero) == (
+        FieldType.QUANTITATIVE,
+        None,
+        (2010, 2021),
+        False,
+    )
+    assert x.axis is not None
+    assert (x.axis.title, x.axis.vl_passthrough) == ("Year", {"format": "d"})
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        chart(YEARS),
+        chart(YEARS, x_type=FieldType.NOMINAL, mark=MarkType.BAR),
+        chart(YEARS, scale_type=ScaleType.BAND, categories=("2021", "2010", "2015", "2020")),
+        chart((2019, 2020, 2021, 2022), categories=("2022", "2021", "2020", "2019")),
+    ],
+)
+def test_year_fix_then_reanalyze_is_clean(spec: ChartSpec) -> None:
+    assert_round_trip(ENGINE, spec)
+
+
+def test_vega_lite_years_round_trip_to_a_continuous_axis() -> None:
+    vl = {
+        "data": {"values": [{"year": y, "v": i} for i, y in enumerate(YEARS)]},
+        "mark": "line",
+        "encoding": {
+            "x": {"field": "year", "type": "ordinal"},
+            "y": {"field": "v", "type": "quantitative"},
+        },
+    }
+    report = run_pipeline(parse_vega_lite(vl).spec, engine=ENGINE)
+    assert [f.rule_id for f in report.fixes] == ["uneven-time-intervals"]
+    assert report.corrected is not None
+    compiled: Any = to_vega_lite(report.corrected)
+    x = compiled["layer"][0]["encoding"]["x"]
+    assert x["type"] == "quantitative"
+    assert x["scale"] == {"domain": [2010, 2021], "zero": False}
+    assert x["axis"]["format"] == "d"
     assert ENGINE.analyze(parse_vega_lite(compiled).spec) == []
 
 
