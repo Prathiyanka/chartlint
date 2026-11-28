@@ -7,6 +7,22 @@
 
 > **Status: Stage 1 complete for Vega-Lite input.** Pick one of 12 gallery charts, or paste your own Vega-Lite. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. The matplotlib adapter is next. See the [roadmap](#roadmap).
 
+## Live demo
+
+**[chartlint.example.com](https://chartlint.example.com)** *(placeholder: the link goes live after deployment, see [docs/DEPLOY.md](docs/DEPLOY.md))*. The API runs on a free plan that sleeps when idle, so the first analysis can take up to a minute while it wakes. The app tells you when that's happening.
+
+**1. Pick a misleading chart from the gallery.** One click loads and analyzes it.
+
+![The example gallery: twelve misleading charts, each tagged with the rules it breaks](docs/images/gallery.jpg)
+
+**2. Compare the original and corrected charts.** Drag the divider, and click an issue to highlight it. Here, the truncated axis is outlined on the original (left), and the band it hid (0 to 100) is outlined on the corrected chart (right).
+
+![The comparison slider with the truncated y-axis highlighted on both charts](docs/images/slider-highlight.jpg)
+
+**3. Ask "what if?"** Moving the y-axis start from 100 to 60 drops the score from 92 to 55, and every rule's thresholds can be tuned the same way (dark mode shown).
+
+![What-if controls re-scoring the chart live, in dark mode](docs/images/what-if-dark.jpg)
+
 ## What it catches
 | Rule id | Catches | Why it misleads | Automatic fix |
 |---|---|---|---|
@@ -53,6 +69,9 @@ flowchart LR
 There's more detail in [docs/architecture.md](docs/architecture.md).
 
 ## Getting started
+
+To deploy your own copy (Vercel for the web app, Render for the API), follow [docs/DEPLOY.md](docs/DEPLOY.md).
+
 
 **Prerequisites:** Python 3.12+, [uv](https://docs.astral.sh/uv/), and Node 22+.
 

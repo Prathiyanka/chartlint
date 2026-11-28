@@ -60,6 +60,7 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 - **TypeScript:** strict mode, eslint (strict type-checked) and prettier. API types are **generated** into `web/src/generated/` from `schemas/*.json` with json-schema-to-typescript. Never hand-write or edit them, and CI fails if they're stale.
 - **Background servers:** never kill processes by name pattern, because another session may be running its own dev servers. Start servers as tracked background tasks on non-default ports and stop them by task id.
 - **Git:** small commits with imperative messages ("Add truncated-axis rule"). Run lint and tests before every commit, and push to `main` after each batch. Never commit secrets, `.env` files or large data.
+- **Deployment:** web on Vercel (`web/vercel.json`, `VITE_API_URL` baked in at build time), API on Render (`render.yaml`, `api/Dockerfile`). API settings come from `CHARTLINT_CORS_ORIGINS`, `CHARTLINT_MAX_BODY_BYTES` and `CHARTLINT_DOCS` (`chartlint_api/config.py`). Never create hosting accounts or deploy: the user does that.
 - **Asking first:** schema design, library choices and scope cuts all need the user's approval. Ask instead of guessing.
 
 ## Commands (run from repo root)
@@ -86,6 +87,9 @@ npm run typecheck              # tsc
 npm test                       # vitest
 npm run build                  # production build
 npm run dev                    # dev server
+
+# API image (build context is the repo root); deploy steps are in docs/DEPLOY.md
+docker build -f api/Dockerfile -t chartlint-api .
 
 # Everything (what CI runs)
 npm run check
