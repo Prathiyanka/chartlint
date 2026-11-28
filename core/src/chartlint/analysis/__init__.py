@@ -14,6 +14,12 @@ from chartlint.analysis.rule import (
     SpecEditor,
     issue_id,
 )
+from chartlint.analysis.settings import (
+    SettingInfo,
+    SettingKind,
+    SettingsDescriptionError,
+    describe_settings,
+)
 
 __all__ = [
     "DEFAULT_MAX_ROUNDS",
@@ -29,9 +35,13 @@ __all__ = [
     "RuleEngine",
     "RuleError",
     "RuleSettings",
+    "SettingInfo",
+    "SettingKind",
+    "SettingsDescriptionError",
     "SettingsOverride",
     "SpecEditor",
     "apply_fixes",
+    "describe_settings",
     "discover_rules",
     "issue_id",
     "issue_order",

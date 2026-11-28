@@ -28,9 +28,18 @@ _TREND_MARKS = frozenset({MarkType.LINE, MarkType.AREA})
 
 
 class ExtremeAspectRatioSettings(RuleSettings):
-    min_ratio: float = Field(default=0.75, gt=0)  # width / height below this is too tall
-    max_ratio: float = Field(default=3.0, gt=0)  # above this is too wide
-    severe_factor: float = Field(default=3.0, gt=1)  # this far past a bound is strength 1
+    min_ratio: float = Field(
+        default=0.75, gt=0, le=10, description="Width ÷ height below this is too tall."
+    )
+    max_ratio: float = Field(
+        default=3.0, gt=0, le=20, description="Width ÷ height above this is too wide."
+    )
+    severe_factor: float = Field(
+        default=3.0,
+        gt=1,
+        le=20,
+        description="How many times past a limit the ratio must be to reach full strength.",
+    )
 
     @model_validator(mode="after")
     def _ordered(self) -> ExtremeAspectRatioSettings:

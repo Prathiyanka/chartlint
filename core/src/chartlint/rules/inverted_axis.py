@@ -34,12 +34,22 @@ _CHANNELS: tuple[Literal["x", "y"], ...] = ("x", "y")
 
 
 class InvertedAxisSettings(RuleSettings):
-    y_strength: float = Field(default=0.8, ge=0, le=1)  # "up means less"
-    time_strength: float = Field(default=0.6, ge=0, le=1)  # time runs right to left
-    x_strength: float = Field(default=0.45, ge=0, le=1)  # larger values on the left
-    # Fields drawn inverted by convention. Matched as whole words in the field name or
-    # axis title, ignoring case.
-    conventional_terms: tuple[str, ...] = ("rank", "ranking", "place", "position", "depth")
+    y_strength: float = Field(
+        default=0.8, ge=0, le=1, description='Strength of an inverted y-axis ("up means less").'
+    )
+    time_strength: float = Field(
+        default=0.6, ge=0, le=1, description="Strength of a time axis running right to left."
+    )
+    x_strength: float = Field(
+        default=0.45, ge=0, le=1, description="Strength of larger values drawn on the left."
+    )
+    conventional_terms: tuple[str, ...] = Field(
+        default=("rank", "ranking", "place", "position", "depth"),
+        description=(
+            "Fields drawn inverted by convention, matched as whole words in the field name "
+            "or axis title (ignoring case)."
+        ),
+    )
 
 
 def _is_ordered(spec: ChartSpec, enc: FieldEncoding) -> bool:

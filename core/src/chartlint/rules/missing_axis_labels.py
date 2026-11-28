@@ -39,10 +39,21 @@ _VALUE_TYPES = frozenset({FieldType.QUANTITATIVE, FieldType.TEMPORAL})
 
 
 class MissingAxisLabelsSettings(RuleSettings):
-    hidden_values_strength: float = Field(default=0.6, ge=0, le=1)
-    hidden_baseline_strength: float = Field(default=0.85, ge=0, le=1)
-    hidden_categories_strength: float = Field(default=0.5, ge=0, le=1)
-    missing_title_strength: float = Field(default=0.3, ge=0, le=1)
+    hidden_values_strength: float = Field(
+        default=0.6, ge=0, le=1, description="Strength of hidden value labels."
+    )
+    hidden_baseline_strength: float = Field(
+        default=0.85,
+        ge=0,
+        le=1,
+        description="Strength of hidden value labels on an axis that doesn't start at zero.",
+    )
+    hidden_categories_strength: float = Field(
+        default=0.5, ge=0, le=1, description="Strength of hidden category labels."
+    )
+    missing_title_strength: float = Field(
+        default=0.3, ge=0, le=1, description="Strength of a value axis with no title."
+    )
 
 
 def _axes_to_check(spec: ChartSpec) -> list[tuple[int, Channel, Layer]]:

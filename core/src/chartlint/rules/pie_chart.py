@@ -48,14 +48,34 @@ RULE_ID = "pie-chart"
 
 
 class PieChartSettings(RuleSettings):
-    max_slices: int = Field(default=6, ge=2)
-    slices_for_max_strength: int = Field(default=12, ge=3)
-    # Matched as whole words in the value field's name, ignoring case.
-    percent_terms: tuple[str, ...] = (
-        "percent", "percentage", "pct", "share", "proportion", "fraction",
-    )  # fmt: skip
-    total_tolerance: float = Field(default=0.02, ge=0, le=1)  # rounding slack
-    total_error_for_max_strength: float = Field(default=0.25, gt=0)
+    max_slices: int = Field(
+        default=6, ge=2, le=50, description="The most slices a pie can have before it's flagged."
+    )
+    slices_for_max_strength: int = Field(
+        default=12,
+        ge=3,
+        le=100,
+        description="Slice count at which the issue reaches full strength.",
+    )
+    percent_terms: tuple[str, ...] = Field(
+        default=("percent", "percentage", "pct", "share", "proportion", "fraction"),
+        description=(
+            "Words in the value field's name that mean its values should add up to 100% "
+            "(matched as whole words, ignoring case)."
+        ),
+    )
+    total_tolerance: float = Field(
+        default=0.02,
+        ge=0,
+        le=1,
+        description="How far a percentage total may be from 100% (as a fraction) for rounding.",
+    )
+    total_error_for_max_strength: float = Field(
+        default=0.25,
+        gt=0,
+        le=1,
+        description="How far off the total must be (as a fraction) to reach full strength.",
+    )
 
     @model_validator(mode="after")
     def _ordered(self) -> PieChartSettings:
