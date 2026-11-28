@@ -11,6 +11,8 @@
 
 **[chartlint.example.com](https://chartlint.example.com)** *(placeholder: the link goes live after deployment, see [docs/DEPLOY.md](docs/DEPLOY.md))*. The API runs on a free plan that sleeps when idle, so the first analysis can take up to a minute while it wakes. The app tells you when that's happening.
 
+![Demo: a gallery chart is analyzed, the comparison divider is dragged across, and clicking the issue highlights the truncated axis and the hidden 0 to 100 band](docs/images/chartlint-demo.gif)
+
 **1. Pick a misleading chart from the gallery.** One click loads and analyzes it.
 
 ![The example gallery: twelve misleading charts, each tagged with the rules it breaks](docs/images/gallery.jpg)
