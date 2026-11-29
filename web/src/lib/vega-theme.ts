@@ -39,6 +39,9 @@ function token(name: Token, dark: boolean): string {
   return value || FALLBACK[dark ? 'dark' : 'light'][name]
 }
 
+/** Reserved y-axis width; fits 5-digit labels ("45,000") plus the axis title. */
+export const PLOT_ALIGN_PX = 68
+
 const SANS = "'Source Sans 3 Variable', 'Segoe UI', system-ui, sans-serif"
 
 export function vegaConfig(dark: boolean): Config {
@@ -66,6 +69,10 @@ export function vegaConfig(dark: boolean): Config {
     font: SANS,
     view: { stroke: null },
     axis,
+    // A fixed minimum width for y-axis labels and title, so the chart as published and the
+    // corrected chart start their plots at the same x even when their labels differ
+    // (hidden vs shown, "95" vs "45,000"). The slider then compares aligned plots.
+    axisY: { minExtent: PLOT_ALIGN_PX },
     legend: {
       labelFont: SANS,
       titleFont: SANS,
