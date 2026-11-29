@@ -20,6 +20,7 @@ import {
 } from '@/examples'
 import hero from '@/examples/hero.json'
 import { useDebounced } from '@/hooks/use-debounced'
+import { useStickyWhenFits } from '@/hooks/use-sticky-when-fits'
 import {
   type AnalyzeResponse,
   ApiError,
@@ -93,6 +94,9 @@ export default function App() {
   const setText = language === 'matplotlib' ? setMplText : setVlText
   const [activeExample, setActiveExample] = useState<string | null>(null)
   const results = useRef<HTMLDivElement>(null)
+  const figureRef = useRef<HTMLElement>(null)
+  const verdictRef = useRef<HTMLDivElement>(null)
+  const stickyBlocks = useMemo(() => [figureRef, verdictRef], [])
   const scrollToResults = useRef(false)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [selectedIssue, setSelectedIssue] = useState<string | null>(null)
@@ -226,6 +230,8 @@ export default function App() {
   }, [selectedIssue])
 
   const shown = active ? (live?.result ?? base) : base
+  // On desktop, the chart and the verdict stay in view while the notes and controls scroll.
+  const sticky = useStickyWhenFits(stickyBlocks, shown)
   const report = shown?.report
   const updating = active && live?.key !== whatIf
   const highlight = report?.issues.find((issue) => issue.id === selectedIssue)?.regions
@@ -330,8 +336,12 @@ export default function App() {
             aria-label="Fact check"
             className="mt-16 scroll-mt-6 border-t-2 border-ink pt-12"
           >
-            <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-              <figure className="min-w-0 space-y-6">
+            <div className="grid items-start gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+              <figure
+                ref={figureRef}
+                data-sticky={sticky || undefined}
+                className={cn('min-w-0 space-y-6', sticky && 'sticky top-6')}
+              >
                 <div>
                   <h2 className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
                     {chartTitle ?? 'Untitled chart'}
@@ -354,11 +364,19 @@ export default function App() {
               </figure>
 
               <aside className="min-w-0 space-y-6" aria-label="Editor's notes">
-                <ScoreSummary
-                  score={report.score}
-                  issues={report.issues}
-                  baseline={active && base ? base.report.score.score : undefined}
-                />
+                <div
+                  ref={verdictRef}
+                  data-sticky={sticky || undefined}
+                  className={cn(
+                    sticky && 'sticky top-0 z-10 border-b border-rule bg-paper pt-6 pb-4',
+                  )}
+                >
+                  <ScoreSummary
+                    score={report.score}
+                    issues={report.issues}
+                    baseline={active && base ? base.report.score.score : undefined}
+                  />
+                </div>
                 <div className="space-y-3">
                   <div>
                     <h2 className="font-serif text-xl font-semibold">Editor's notes</h2>
