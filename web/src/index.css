@@ -63,7 +63,7 @@
   --rule: #34302b;
   --issue: #f07862; /* lighter red: AA on dark paper and surface */
   --issue-tint: #3a211c;
-  --mark: #9db3c6;
+  --mark: #7f97ab; /* deeper than the text, so the red notes lead; 6.1:1 on --paper */
   --mark-2: #d8a95c;
   --mark-3: #7fb8af;
   --mark-4: #bf9bc3;

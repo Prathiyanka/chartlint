@@ -22,7 +22,7 @@ const FALLBACK = {
     'ink-2': '#a8a298',
     rule: '#34302b',
     paper: '#141312',
-    mark: '#9db3c6',
+    mark: '#7f97ab',
     'mark-2': '#d8a95c',
     'mark-3': '#7fb8af',
     'mark-4': '#bf9bc3',

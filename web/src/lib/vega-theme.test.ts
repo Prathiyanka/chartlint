@@ -44,3 +44,18 @@ describe('vegaConfig', () => {
     expect(wide).toBe(asPublished)
   })
 })
+
+describe('mark colors', () => {
+  it.each([false, true])('uses one mark color for every mark type (dark: %s)', (dark) => {
+    const config = vegaConfig(dark) as Record<string, { color?: string } | undefined>
+    const color = config.mark?.color
+    expect(color).toBeTruthy()
+    for (const key of ['bar', 'line', 'point', 'area']) {
+      expect(config[key]?.color).toBe(color)
+    }
+  })
+
+  it('uses the calmer dark slate', () => {
+    expect((vegaConfig(true).mark as { color: string }).color).toBe('#7f97ab')
+  })
+})
