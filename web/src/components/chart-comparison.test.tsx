@@ -36,6 +36,18 @@ describe('ChartComparison', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '100% corrected')
   })
 
+  it('keeps both labels on the divider, hiding one when its side is too narrow', () => {
+    render(<ChartComparison original={original} corrected={corrected} />)
+    const published = screen.getByTestId('label-published')
+    const fixed = screen.getByTestId('label-corrected')
+    expect(published.style.left).toBe('50%')
+    expect(fixed.style.left).toBe('50%')
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '10' } })
+    expect(published).toHaveClass('invisible')
+    expect(fixed).not.toHaveClass('invisible')
+    expect(fixed.style.left).toBe('10%')
+  })
+
   it('follows a pointer drag', () => {
     render(<ChartComparison original={original} corrected={corrected} />)
     const frame = screen.getByTestId('comparison-frame')

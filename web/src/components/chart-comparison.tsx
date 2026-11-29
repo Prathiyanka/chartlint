@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils'
 export type ComparisonMode = 'slider' | 'side-by-side'
 
 const MODE_KEY = 'chartlint-comparison'
+/** A divider label hides when its side is narrower than this share of the chart. */
+const LABEL_ROOM = 22
 
 function readMode(): ComparisonMode {
   try {
@@ -168,11 +170,7 @@ function SliderView({
     // The frame shrinks to the charts' width, so the divider's percentage is a share of
     // the chart rather than of the column. On narrow screens it scrolls sideways.
     <div className="-mx-1 overflow-x-auto px-1 pb-1">
-      <div className="mx-auto w-fit space-y-2">
-        <div className="flex justify-between gap-6">
-          <PaneLabel>As published</PaneLabel>
-          <PaneLabel>Corrected</PaneLabel>
-        </div>
+      <div className="mx-auto w-fit">
         <div
           ref={frame}
           data-testid="comparison-frame"
@@ -200,6 +198,31 @@ function SliderView({
               <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} hideTitle />
             </div>
           </div>
+          {/* The labels ride on the divider, so both stay in view on a narrow screen. */}
+          <span
+            aria-hidden
+            data-testid="label-published"
+            className={cn(
+              'pointer-events-none absolute top-1 z-10 -translate-x-full bg-paper/85 pr-2 pl-1 text-sm font-semibold whitespace-nowrap text-ink-2',
+              glide,
+              position < LABEL_ROOM && 'invisible',
+            )}
+            style={{ left: `${String(position)}%` }}
+          >
+            As published
+          </span>
+          <span
+            aria-hidden
+            data-testid="label-corrected"
+            className={cn(
+              'pointer-events-none absolute top-1 z-10 bg-paper/85 pr-1 pl-2 text-sm font-semibold whitespace-nowrap text-ink-2',
+              glide,
+              position > 100 - LABEL_ROOM && 'invisible',
+            )}
+            style={{ left: `${String(position)}%` }}
+          >
+            Corrected
+          </span>
           <div
             aria-hidden
             className={cn(
