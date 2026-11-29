@@ -261,10 +261,10 @@ export default function App() {
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
         <section
-          className="grid items-center gap-x-12 gap-y-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto]"
+          className="grid items-center gap-x-12 gap-y-12 py-16 lg:grid-cols-[minmax(0,1fr)_auto]"
           aria-labelledby="headline"
         >
-          <div className="max-w-2xl space-y-5">
+          <div className="max-w-2xl space-y-6">
             <p className="kicker text-issue">Fact check your charts</p>
             <h1
               id="headline"
@@ -311,7 +311,7 @@ export default function App() {
         {status.kind === 'loading' && slow && (
           <div
             role="status"
-            className="mt-10 flex items-start gap-3 border-l-2 border-ink py-1 pl-4"
+            className="mt-12 flex items-start gap-3 border-l-2 border-ink py-1 pl-4"
           >
             <LoaderCircle aria-hidden className="mt-1 size-4 shrink-0 animate-spin text-ink-2" />
             <p>
@@ -328,10 +328,10 @@ export default function App() {
           <article
             ref={results}
             aria-label="Fact check"
-            className="mt-14 scroll-mt-6 border-t-2 border-ink pt-8"
+            className="mt-16 scroll-mt-6 border-t-2 border-ink pt-12"
           >
-            <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-              <figure className="min-w-0 space-y-5">
+            <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+              <figure className="min-w-0 space-y-6">
                 <div>
                   <h2 className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
                     {chartTitle ?? 'Untitled chart'}
@@ -343,8 +343,8 @@ export default function App() {
                   highlight={highlight}
                   markers={markers}
                 />
-                <figcaption className="border-t border-rule pt-2 text-sm text-ink-3">
-                  From a {inputLabel} · {rows} {rows === 1 ? 'row' : 'rows'} of data
+                <figcaption className="border-t border-rule pt-3 text-sm text-ink-3">
+                  Drawn from a {inputLabel} with {rows} {rows === 1 ? 'row' : 'rows'} of data.
                   {report.notices.map((notice, i) => (
                     <span key={`${notice.code}-${String(i)}`} className="block">
                       {notice.message}
@@ -402,7 +402,7 @@ export default function App() {
           </article>
         )}
 
-        <section aria-labelledby="own-chart" className="mt-16 mb-16 border-t-2 border-ink pt-8">
+        <section aria-labelledby="own-chart" className="mt-16 mb-16 border-t-2 border-ink pt-12">
           <h2 id="own-chart" className="font-serif text-[1.75rem] font-semibold tracking-tight">
             Check your own chart
           </h2>
@@ -410,7 +410,7 @@ export default function App() {
             Paste a Vega-Lite spec or matplotlib code. The verdict, notes and chart controls appear
             above, next to the chart.
           </p>
-          <div className="mt-8 max-w-3xl">
+          <div className="mt-6 max-w-3xl">
             <div className="min-w-0 space-y-4">
               <div
                 role="group"
@@ -489,7 +489,7 @@ export default function App() {
       </main>
 
       <footer id="how" className="border-t-2 border-ink">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-ink-2 sm:grid-cols-3 sm:px-6">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 text-sm text-ink-2 sm:grid-cols-3 sm:px-6">
           <div className="space-y-1">
             <h2 className="font-semibold text-ink">How it works</h2>
             <p>
