@@ -1,0 +1,142 @@
+{
+  "example_id": "truncated-bars",
+  "title": "Revenue grew 7% this year",
+  "verdict_score": 0.9174,
+  "note": {
+    "number": 1,
+    "title": "Bar chart y-axis doesn't start at zero",
+    "regions": [
+      {
+        "kind": "axis",
+        "layer": 0,
+        "channel": "y"
+      },
+      {
+        "kind": "data_range",
+        "layer": 0,
+        "channel": "y",
+        "start": 0.0,
+        "end": 100.0
+      }
+    ]
+  },
+  "original": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "title": "Revenue grew 7% this year",
+    "data": {
+      "values": [
+        {
+          "quarter": "Q1",
+          "revenue": 102
+        },
+        {
+          "quarter": "Q2",
+          "revenue": 104
+        },
+        {
+          "quarter": "Q3",
+          "revenue": 107
+        },
+        {
+          "quarter": "Q4",
+          "revenue": 109
+        }
+      ]
+    },
+    "width": 160,
+    "height": 93,
+    "layer": [
+      {
+        "mark": {
+          "clip": true,
+          "type": "bar"
+        },
+        "encoding": {
+          "x": {
+            "field": "quarter",
+            "type": "ordinal",
+            "axis": {
+              "title": "Quarter",
+              "labels": true,
+              "ticks": true,
+              "grid": false
+            }
+          },
+          "y": {
+            "field": "revenue",
+            "type": "quantitative",
+            "scale": {
+              "domain": [100.0, 110.0]
+            },
+            "axis": {
+              "title": "Revenue ($M)",
+              "labels": true,
+              "ticks": true,
+              "grid": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  "corrected": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "title": "Revenue grew 7% this year",
+    "data": {
+      "values": [
+        {
+          "quarter": "Q1",
+          "revenue": 102
+        },
+        {
+          "quarter": "Q2",
+          "revenue": 104
+        },
+        {
+          "quarter": "Q3",
+          "revenue": 107
+        },
+        {
+          "quarter": "Q4",
+          "revenue": 109
+        }
+      ]
+    },
+    "width": 160,
+    "height": 93,
+    "layer": [
+      {
+        "mark": {
+          "clip": true,
+          "type": "bar"
+        },
+        "encoding": {
+          "x": {
+            "field": "quarter",
+            "type": "ordinal",
+            "axis": {
+              "title": "Quarter",
+              "labels": true,
+              "ticks": true,
+              "grid": false
+            }
+          },
+          "y": {
+            "field": "revenue",
+            "type": "quantitative",
+            "scale": {
+              "domain": [0.0, 110.0],
+              "zero": true
+            },
+            "axis": {
+              "title": "Revenue ($M)",
+              "labels": true,
+              "ticks": true,
+              "grid": true
+            }
+          }
+        }
+      }
+    ]
+  }
+}

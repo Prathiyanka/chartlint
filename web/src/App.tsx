@@ -1,8 +1,9 @@
-import { ArrowRight, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ChartComparison } from '@/components/chart-comparison'
 import { ExampleGallery } from '@/components/example-gallery'
+import { HeroPair } from '@/components/hero-pair'
 import { IssueList } from '@/components/issue-list'
 import { Masthead } from '@/components/masthead'
 import { ScoreSummary } from '@/components/score-summary'
@@ -17,6 +18,7 @@ import {
   type MatplotlibExample,
   exampleText,
 } from '@/examples'
+import hero from '@/examples/hero.json'
 import { useDebounced } from '@/hooks/use-debounced'
 import {
   type AnalyzeResponse,
@@ -245,6 +247,7 @@ export default function App() {
       ? 'matplotlib code, read without running it'
       : 'Vega-Lite spec'
   const startHere = firstExample
+  const heroExample = EXAMPLES.find((example) => example.id === hero.example_id)
 
   return (
     <div className="flex min-h-svh flex-col bg-paper text-ink">
@@ -257,32 +260,43 @@ export default function App() {
       <Masthead />
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
-        <section className="max-w-3xl space-y-5 py-12 sm:py-16" aria-labelledby="headline">
-          <p className="kicker text-issue">Fact check your charts</p>
-          <h1
-            id="headline"
-            className="font-serif text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[2.75rem]"
-          >
-            Does this chart show what the data says?
-          </h1>
-          <p className="max-w-2xl text-lg text-pretty text-ink-2">
-            ChartLint checks a chart for{' '}
-            {ruleCount !== undefined
-              ? `${String(ruleCount)} common distortions`
-              : 'common distortions'}
-            , explains each one, and draws a corrected version you can compare with the original.
-          </p>
-          {startHere && (
-            <Button
-              size="lg"
-              className="h-11 gap-2 rounded-sm px-5 text-base"
-              onClick={() => {
-                loadExample(startHere)
-              }}
+        <section
+          className="grid items-center gap-x-12 gap-y-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto]"
+          aria-labelledby="headline"
+        >
+          <div className="max-w-2xl space-y-5">
+            <p className="kicker text-issue">Fact check your charts</p>
+            <h1
+              id="headline"
+              className="font-serif text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[2.75rem]"
             >
-              Check a misleading chart
-              <ArrowRight aria-hidden />
-            </Button>
+              Does this chart show what the data says?
+            </h1>
+            <p className="max-w-2xl text-lg text-pretty text-ink-2">
+              ChartLint checks a chart for{' '}
+              {ruleCount !== undefined
+                ? `${String(ruleCount)} common distortions`
+                : 'common distortions'}
+              , explains each one, and draws a corrected version you can compare with the original.
+            </p>
+            {startHere && (
+              <Button
+                size="lg"
+                className="h-11 gap-2 rounded-sm px-5 text-base"
+                onClick={() => {
+                  loadExample(startHere)
+                }}
+              >
+                Check a misleading chart
+              </Button>
+            )}
+          </div>
+          {heroExample && (
+            <HeroPair
+              onOpen={() => {
+                loadExample(heroExample)
+              }}
+            />
           )}
         </section>
 

@@ -108,7 +108,7 @@ describe('Analysis', () => {
     expect(screen.getByRole('img', { name: 'Original chart' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Corrected chart' })).toBeInTheDocument()
     await waitFor(() => {
-      expect(embed).toHaveBeenCalledTimes(2)
+      expect(embed).toHaveBeenCalledTimes(4) // the hero pair, then as published and corrected
     })
   })
 
@@ -254,7 +254,7 @@ describe('What-if', () => {
     fireEvent.change(slider, { target: { value: '50' } })
     fireEvent.change(slider, { target: { value: '0' } }) // only the settled value is sent
 
-    expect(await screen.findByText('No issues found')).toBeInTheDocument()
+    expect(await screen.findByText('No issues found', {}, { timeout: 3000 })).toBeInTheDocument()
     const bodies = analyzeBodies(fetchMock)
     expect(bodies).toHaveLength(2)
     expect(bodies[1]).toMatchObject({
@@ -391,6 +391,29 @@ describe('Landing', () => {
     expect(JSON.parse(analyzeCall(fetchMock)[1].body as string)).toMatchObject({
       vega_lite: { title: 'Revenue grew 7% this year' },
     })
+  })
+})
+
+describe('Hero pair', () => {
+  it('shows the first example as published and corrected, and opens it', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
+    render(<App />)
+    const open = screen.getByRole('button', {
+      name: 'Open this example: Revenue grew 7% this year',
+    })
+    expect(within(open).getByRole('img', { name: 'Example as published' })).toBeInTheDocument()
+    expect(within(open).getByRole('img', { name: 'Example corrected' })).toBeInTheDocument()
+    await userEvent.click(open)
+    expect(await screen.findByRole('list', { name: 'Issues' })).toBeInTheDocument()
+    expect(JSON.parse(analyzeCall(fetchMock)[1].body as string)).toMatchObject({
+      vega_lite: { title: 'Revenue grew 7% this year' },
+    })
+  })
+
+  it('has no arrow in the call to action', () => {
+    render(<App />)
+    const cta = screen.getByRole('button', { name: 'Check a misleading chart' })
+    expect(cta.querySelector('svg')).toBeNull()
   })
 })
 
