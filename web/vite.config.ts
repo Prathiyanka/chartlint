@@ -29,6 +29,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    css: false,
+    // Stylesheets are stubbed in tests, except index.css, which the contrast test reads.
+    css: { include: [/index\.css/] },
   },
 })

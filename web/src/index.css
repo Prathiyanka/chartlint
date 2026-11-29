@@ -1,26 +1,91 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+
+/* Self-hosted fonts, every @font-face with font-display: swap. Each file is split by
+   unicode-range, so a page only downloads the subsets it renders (latin here). */
+@import '@fontsource-variable/newsreader/opsz.css'; /* headings: optical size + weight */
+@import '@fontsource-variable/newsreader/opsz-italic.css'; /* italic fix lines */
+@import '@fontsource-variable/source-sans-3/wght.css'; /* UI and body text */
+@import '@fontsource/source-code-pro/latin-400.css'; /* code, 400 only */
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Ink, paper and one red pencil. Every text/background pair below is checked against
+ * WCAG AA (4.5:1) in src/test/contrast.test.ts, so change colors there and here together.
+ * Red (--issue) appears only where something is wrong.
+ */
+:root {
+  --paper: #faf8f3;
+  --surface: #f2efe7; /* code, quiet panels */
+  --ink: #1b1a18;
+  --ink-2: #5d5953; /* secondary text */
+  --ink-3: #716c64; /* captions on paper only */
+  --rule: #ddd8cd; /* hairlines */
+  --issue: #b42a1a; /* the editor's red pencil */
+  --issue-tint: #f6e4df;
+  --mark: #3e5468; /* chart marks, slate ink */
+  --mark-2: #a8762c;
+  --mark-3: #3f7a73;
+  --mark-4: #7a5a7f;
+  --focus: #1b1a18;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--surface);
+  --accent-foreground: var(--ink);
+  --destructive: var(--issue);
+  --highlight: var(--issue);
+  --highlight-foreground: var(--paper);
+  --border: var(--rule);
+  --input: var(--rule);
+  --ring: var(--ink-2);
+  --radius: 0.375rem;
+}
+
+.dark {
+  --paper: #141312;
+  --surface: #1e1c1a;
+  --ink: #ece8e0;
+  --ink-2: #a8a298;
+  --ink-3: #8f897f;
+  --rule: #34302b;
+  --issue: #f07862; /* lighter red: AA on dark paper and surface */
+  --issue-tint: #3a211c;
+  --mark: #9db3c6;
+  --mark-2: #d8a95c;
+  --mark-3: #7fb8af;
+  --mark-4: #bf9bc3;
+  --focus: #ece8e0;
+}
+
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-serif: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Source Sans 3 Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Source Code Pro', ui-monospace, 'Cascadia Mono', monospace;
+  --font-heading: var(--font-serif);
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-issue: var(--issue);
+  --color-issue-tint: var(--issue-tint);
+  --color-mark: var(--mark);
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -45,92 +110,67 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --highlight: oklch(0.68 0.19 45);
-  --highlight-foreground: oklch(0.99 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  /* Type scale (~1.25): kicker 13, body 16, note title 18, section 28, headline 44. */
+  --text-kicker: 0.8125rem;
+  --text-kicker--letter-spacing: 0.08em;
+  --text-kicker--line-height: 1.2;
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --highlight: oklch(0.78 0.16 60);
-  --highlight-foreground: oklch(0.2 0.02 60);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --animate-draw-in: draw-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes draw-in {
+    from {
+      clip-path: inset(0 100% 0 0);
+      opacity: 0.4;
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+    }
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    font-feature-settings: 'kern', 'liga';
+    -webkit-font-smoothing: antialiased;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Small caps labels: "FACT CHECK YOUR CHARTS", "THE CHART", "SERIOUS". */
+  .kicker {
+    font-size: var(--text-kicker);
+    letter-spacing: var(--text-kicker--letter-spacing);
+    line-height: var(--text-kicker--line-height);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  /* Newspaper rules: a hairline, and the masthead's thick-thin double rule. */
+  .rule-double {
+    border-bottom: 3px double var(--ink);
+  }
+  .figures {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
