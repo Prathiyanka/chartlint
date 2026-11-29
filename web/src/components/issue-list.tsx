@@ -1,38 +1,44 @@
-import { ArrowRight, CircleAlert, CircleCheck, Crosshair, Wrench } from 'lucide-react'
-
 import type { AppliedFix, Issue, Severity, UnfixedIssue } from '@/generated/analyze-response'
 import { type ChangeRow as Row, changeRows } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-const SEVERITY_STYLES: Record<Severity, string> = {
-  high: 'bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300',
-  medium: 'bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300',
-  low: 'bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300',
-  info: 'bg-muted text-muted-foreground ring-border',
+/** Severity as a word and a weight, not a colored badge. */
+const SEVERITY: Record<Severity, { word: string; filled: number }> = {
+  high: { word: 'Serious', filled: 3 },
+  medium: { word: 'Moderate', filled: 2 },
+  low: { word: 'Minor', filled: 1 },
+  info: { word: 'Note', filled: 0 },
 }
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
+  const { word, filled } = SEVERITY[severity]
   return (
-    <span
-      className={cn(
-        'inline-flex h-5 items-center rounded-full px-2 text-xs font-medium capitalize ring-1 ring-inset',
-        SEVERITY_STYLES[severity],
-      )}
-    >
-      {severity}
+    <span className="kicker inline-flex shrink-0 items-center gap-1.5 text-ink-2">
+      <span aria-hidden className="flex gap-0.5">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className={cn(
+              'size-1.5 rounded-full',
+              i < filled ? 'bg-issue' : 'border border-ink-3 bg-transparent',
+            )}
+          />
+        ))}
+      </span>
+      {word}
     </span>
   )
 }
 
 function ChangeRow({ row }: { row: Row }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      <span className="text-foreground" title={row.path}>
+    <li className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink-2">
+      <span className="text-ink" title={row.path}>
         {row.label}
       </span>
-      <span className="font-mono">{row.before}</span>
-      <ArrowRight className="size-3" aria-label="changed to" />
-      <span className="font-mono text-foreground">{row.after}</span>
+      <span className="font-mono text-[0.8rem] line-through decoration-ink-3">{row.before}</span>
+      <span aria-label="changed to">→</span>
+      <span className="font-mono text-[0.8rem] text-ink">{row.after}</span>
     </li>
   )
 }
@@ -46,6 +52,10 @@ interface IssueListProps {
   onSelect?: (issueId: string | null) => void
 }
 
+/**
+ * The editor's notes: one numbered note per issue, matching the numbers pinned on the
+ * chart. A note's title selects it, which outlines its region on both charts.
+ */
 export function IssueList({
   issues,
   fixes,
@@ -55,86 +65,91 @@ export function IssueList({
 }: IssueListProps) {
   if (issues.length === 0) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <CircleCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-        No issues found. This chart represents its data honestly.
-      </div>
+      <p className="text-ink-2">
+        No issues found. ChartLint checks how the data is drawn, not whether the data itself is
+        right.
+      </p>
     )
   }
   const fixFor = new Map(fixes.map((fix) => [fix.issue_id, fix]))
   const unfixedFor = new Map(unfixed.map((entry) => [entry.issue_id, entry]))
   return (
-    <ul className="divide-y" aria-label="Issues">
-      {issues.map((issue) => {
+    <ol className="divide-y divide-rule border-y border-rule" aria-label="Issues">
+      {issues.map((issue, index) => {
+        const number = index + 1
         const fix = fixFor.get(issue.id)
         const notFixed = unfixedFor.get(issue.id)
         const selected = issue.id === selectedId
+        const rows = fix ? fix.changes.flatMap(changeRows) : []
         return (
           <li
             key={issue.id}
             data-selected={selected || undefined}
-            className="relative space-y-2 py-4 first:pt-0 last:pb-0 data-selected:before:absolute data-selected:before:inset-y-3 data-selected:before:-left-3 data-selected:before:w-0.5 data-selected:before:rounded-full data-selected:before:bg-highlight first:data-selected:before:top-0 last:data-selected:before:bottom-0"
+            className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 py-5 transition-colors data-selected:bg-issue-tint/60"
           >
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-medium">
-                {onSelect ? (
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    title={selected ? 'Hide on chart' : 'Show on chart'}
-                    className="group -mx-1 inline-flex items-start gap-1.5 rounded-md px-1 text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                    onClick={() => {
-                      onSelect(selected ? null : issue.id)
-                    }}
-                  >
-                    <Crosshair
-                      aria-hidden
-                      className={cn(
-                        'mt-0.5 size-3.5 shrink-0 transition-colors',
-                        selected
-                          ? 'text-highlight'
-                          : 'text-muted-foreground/60 group-hover:text-foreground',
-                      )}
-                    />
-                    <span className="underline-offset-4 group-hover:underline">{issue.title}</span>
-                  </button>
-                ) : (
-                  issue.title
-                )}
-              </h3>
-              <SeverityBadge severity={issue.severity} />
-            </div>
-            <p className="text-sm text-pretty text-muted-foreground">{issue.explanation}</p>
-            {issue.confidence < 1 && (
-              <p className="text-xs text-muted-foreground">
-                Confidence {Math.round(issue.confidence * 100)}%
-              </p>
-            )}
-            {fix && (
-              <div className="rounded-md bg-muted/60 p-3">
-                <p className="flex items-center gap-1.5 text-xs font-medium">
-                  <Wrench className="size-3.5" />
-                  Fixed: {fix.description}
-                </p>
-                <ul className="mt-1.5 space-y-1">
-                  {fix.changes.flatMap(changeRows).map((row) => (
-                    <ChangeRow key={row.path} row={row} />
-                  ))}
-                </ul>
+            <span
+              aria-hidden
+              className={cn(
+                'figures mt-0.5 flex size-6 items-center justify-center rounded-full font-serif text-sm font-semibold transition-colors',
+                selected ? 'bg-issue text-paper' : 'border border-issue text-issue',
+              )}
+            >
+              {number}
+            </span>
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="font-serif text-lg leading-snug font-semibold text-ink">
+                  <span className="sr-only">Note {number}: </span>
+                  {onSelect ? (
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      title={selected ? 'Hide on chart' : 'Show on chart'}
+                      className="-mx-1 rounded-sm px-1 text-left underline decoration-rule decoration-1 underline-offset-4 transition-colors hover:decoration-issue aria-pressed:decoration-issue"
+                      onClick={() => {
+                        onSelect(selected ? null : issue.id)
+                      }}
+                    >
+                      {issue.title}
+                    </button>
+                  ) : (
+                    issue.title
+                  )}
+                </h3>
+                <SeverityBadge severity={issue.severity} />
               </div>
-            )}
-            {notFixed && (
-              <p className="flex items-start gap-1.5 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
-                <CircleAlert className="mt-px size-3.5 shrink-0" />
-                <span>
-                  <span className="font-medium text-foreground">Not fixed automatically.</span>{' '}
-                  {notFixed.message}
-                </span>
-              </p>
-            )}
+              <p className="text-pretty text-ink-2">{issue.explanation}</p>
+              {issue.confidence < 1 && (
+                <p className="text-sm text-ink-3">
+                  Confidence {Math.round(issue.confidence * 100)}%
+                </p>
+              )}
+              {fix && (
+                <div className="space-y-1">
+                  <p className="font-serif text-ink italic">Fixed: {fix.description}</p>
+                  {rows.length > 0 && (
+                    <details className="group text-sm">
+                      <summary className="cursor-pointer text-ink-2 underline decoration-rule underline-offset-4 select-none hover:text-ink">
+                        Show the change
+                      </summary>
+                      <ul className="mt-2 space-y-1 border-l-2 border-rule pl-3">
+                        {rows.map((row) => (
+                          <ChangeRow key={row.path} row={row} />
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+              {notFixed && (
+                <p className="font-serif text-ink-2 italic">
+                  <span className="text-ink">Not fixed automatically.</span> {notFixed.message}
+                </p>
+              )}
+            </div>
           </li>
         )
       })}
-    </ul>
+    </ol>
   )
 }

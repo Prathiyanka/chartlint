@@ -1,5 +1,6 @@
 import type { Issue, ScoreBreakdown } from '@/generated/analyze-response'
 import { cn } from '@/lib/utils'
+import { verdictFor } from '@/lib/verdict'
 
 interface ScoreSummaryProps {
   score: ScoreBreakdown
@@ -8,55 +9,75 @@ interface ScoreSummaryProps {
   baseline?: number
 }
 
-function tone(points: number): string {
-  if (points >= 70) return 'text-red-600 dark:text-red-400'
-  if (points >= 45) return 'text-amber-600 dark:text-amber-400'
-  if (points >= 20) return 'text-sky-600 dark:text-sky-400'
-  return 'text-emerald-600 dark:text-emerald-400'
-}
+const TICKS = [0, 25, 50, 75, 100]
 
-/** The 0–100 misleadingness score, with each issue's share of it. */
+/** The verdict, the 0–100 score on a ruler, and each numbered note's share of it. */
 export function ScoreSummary({ score, issues, baseline }: ScoreSummaryProps) {
   const points = Math.round(score.score * 100)
+  const verdict = verdictFor(score.score, issues.length)
+  const numbers = new Map(issues.map((issue, i) => [issue.id, i + 1]))
   const titles = new Map(issues.map((issue) => [issue.id, issue.title]))
   const contributing = score.contributions.filter((c) => c.share > 0)
   const before = baseline === undefined ? null : Math.round(baseline * 100)
-  const delta = before === null ? 0 : points - before
+  const red = verdict.kind !== 'no-issues'
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-baseline gap-2">
-        <span
-          className={cn('text-4xl font-semibold tracking-tight tabular-nums', tone(points))}
-          aria-label={`Misleadingness score ${String(points)} out of 100`}
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="kicker text-ink-2">Verdict</p>
+        <p
+          className={cn(
+            'font-serif text-[1.75rem] leading-tight font-semibold tracking-tight',
+            red ? 'text-issue' : 'text-ink',
+          )}
+          aria-live="polite"
         >
-          {points}
-        </span>
-        <span className="text-sm text-muted-foreground">/ 100 misleadingness</span>
-        {before !== null && delta !== 0 && (
-          <span
-            className={cn(
-              'ml-auto rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
-              delta > 0
-                ? 'bg-red-500/10 text-red-700 dark:text-red-300'
-                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-            )}
-          >
-            Score {points} (was {before})
+          {verdict.text}
+        </p>
+        <p className="figures text-sm text-ink-2">
+          <span aria-label={`Misleadingness score ${String(points)} out of 100`}>
+            Misleadingness {points}/100
           </span>
-        )}
+          {before !== null && before !== points && (
+            <span className="ml-2 text-ink">
+              Score {points} (was {before})
+            </span>
+          )}
+        </p>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn('h-full rounded-full bg-current transition-[width]', tone(points))}
-          style={{ width: `${String(points)}%` }}
+
+      <div aria-hidden className="relative pt-1 pb-5">
+        <div className="h-px bg-ink" />
+        {TICKS.map((tick) => (
+          <span
+            key={tick}
+            className="figures absolute top-1 -translate-x-1/2 text-[0.7rem] text-ink-3"
+            style={{ left: `${String(tick)}%` }}
+          >
+            <span className="mx-auto mb-0.5 block h-1.5 w-px bg-ink" />
+            {tick}
+          </span>
+        ))}
+        <span
+          className={cn(
+            'absolute top-0 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-2 transition-[left] duration-300 ease-out',
+            red ? 'border-issue bg-issue' : 'border-ink bg-paper',
+          )}
+          style={{ left: `${String(points)}%` }}
         />
       </div>
+
       {contributing.length > 0 && (
-        <ul className="space-y-1 text-xs text-muted-foreground">
+        <ul className="space-y-1 text-sm text-ink-2" aria-label="Score breakdown">
           {contributing.map((c) => (
-            <li key={c.issue_id} className="flex justify-between gap-4">
-              <span className="truncate">{titles.get(c.issue_id) ?? c.issue_id}</span>
-              <span className="tabular-nums">{Math.round(c.share * 100)} pts</span>
+            <li key={c.issue_id} className="flex items-baseline gap-2">
+              <span className="figures font-serif font-semibold text-issue">
+                {numbers.get(c.issue_id)}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {titles.get(c.issue_id) ?? c.issue_id}
+              </span>
+              <span className="figures">{Math.round(c.share * 100)} pts</span>
             </li>
           ))}
         </ul>
