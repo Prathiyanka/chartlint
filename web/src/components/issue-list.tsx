@@ -95,7 +95,7 @@ export function IssueList({
           <li
             key={issue.id}
             data-selected={selected || undefined}
-            className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 py-5 transition-colors data-selected:bg-issue-tint/60"
+            className="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 py-5 before:absolute before:inset-y-5 before:-left-3 before:w-0.5 before:rounded-full before:bg-transparent before:transition-colors data-selected:before:bg-issue"
           >
             <span
               aria-hidden
@@ -115,7 +115,9 @@ export function IssueList({
                       type="button"
                       aria-pressed={selected}
                       title={selected ? 'Hide on chart' : 'Show on chart'}
-                      className="-mx-1 rounded-sm px-1 text-left underline decoration-rule decoration-1 underline-offset-4 transition-colors hover:decoration-issue aria-pressed:decoration-issue"
+                      // Focus is the ink outline (index.css); selection is the red margin
+                      // rule and number, so the two never look alike.
+                      className="-mx-1 rounded-sm px-1 text-left underline decoration-rule decoration-1 underline-offset-4 transition-colors hover:decoration-issue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] aria-pressed:decoration-issue"
                       onClick={() => {
                         onSelect(selected ? null : issue.id)
                       }}

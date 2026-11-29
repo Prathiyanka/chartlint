@@ -133,3 +133,23 @@ describe('changeRows', () => {
     ])
   })
 })
+
+describe('selected vs focused', () => {
+  it('marks selection with a margin rule, and focus with a different (ink) outline', () => {
+    render(
+      <IssueList
+        issues={[truncatedIssue]}
+        fixes={[]}
+        selectedId={truncatedIssue.id}
+        onSelect={() => undefined}
+      />,
+    )
+    const note = screen.getByRole('listitem')
+    expect(note).toHaveAttribute('data-selected')
+    expect(note.className).toContain('data-selected:before:bg-issue') // the red margin rule
+    expect(note.className).not.toMatch(/(^|\s)data-selected:bg-/) // no fill
+    const title = screen.getByRole('button', { name: truncatedIssue.title })
+    expect(title.className).toContain('focus-visible:outline-[var(--focus)]')
+    expect(title.className).not.toMatch(/focus-visible:\S*issue/)
+  })
+})
