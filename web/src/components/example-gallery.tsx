@@ -30,6 +30,32 @@ interface EntryProps {
   onClick: () => void
 }
 
+/** Text with `backticks` around code, rendered with the code in the monospace face. */
+function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(`[^`]+`)/).map((part, i) =>
+        part.startsWith('`') && part.endsWith('`') ? (
+          <code key={i} className="font-mono text-[0.88em] tracking-tight">
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
+/** "Truncated y-axis and missing axis labels": the rules as one readable phrase. */
+function rulePhrase(rules: string[]): string {
+  const labels = rules.map((rule, i) => {
+    const label = ruleLabel(rule)
+    return i === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1)
+  })
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(labels)
+}
+
 function Entry({ id, title, blurb, rules, icon: Icon, active, onClick }: EntryProps) {
   return (
     <li className="border-t border-rule">
@@ -43,15 +69,15 @@ function Entry({ id, title, blurb, rules, icon: Icon, active, onClick }: EntryPr
         )}
         onClick={onClick}
       >
-        <span className="kicker flex items-center gap-1.5 text-ink-2">
-          {Icon && <Icon aria-hidden className="size-3.5 stroke-[1.5]" />}
-          {rules.map(ruleLabel).join(' · ')}
-        </span>
         <span className="font-serif text-lg leading-snug font-semibold text-ink underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-ink">
-          {title}
+          <Inline text={title} />
         </span>
         <span id={`example-${id}`} className="text-sm text-pretty text-ink-2">
-          {blurb}
+          <Inline text={blurb} />
+        </span>
+        <span className="mt-auto flex items-center gap-1.5 pt-1 text-[0.8125rem] text-ink-3">
+          {Icon && <Icon aria-hidden className="size-3.5 shrink-0 stroke-[1.5]" />}
+          {rulePhrase(rules)}
         </span>
       </button>
     </li>

@@ -12,6 +12,29 @@ describe('ExampleGallery', () => {
     expect(ruleLabel('pie-chart')).toBe('Pie chart')
   })
 
+  it('leads with the title and names the distortions in plain words', () => {
+    render(<ExampleGallery examples={EXAMPLES} activeId={null} onLoad={vi.fn()} />)
+    const entry = screen.getByRole('button', { name: /Truncated and unlabeled/ })
+    expect(entry.textContent).toMatch(/^Truncated and unlabeled/)
+    expect(entry).toHaveTextContent('Truncated y-axis and missing axis labels')
+  })
+
+  it('sets code in blurbs and titles as code', () => {
+    render(
+      <ExampleGallery
+        examples={[]}
+        matplotlibExamples={MATPLOTLIB_EXAMPLES}
+        activeId={null}
+        onLoad={vi.fn()}
+        onLoadMatplotlib={vi.fn()}
+      />,
+    )
+    const codes = [...document.querySelectorAll('code')].map((c) => c.textContent)
+    expect(codes).toContain('set_ylim(100, 110)')
+    expect(codes).toContain('twinx')
+    expect(document.body.textContent).not.toContain('`')
+  })
+
   it('picks an icon kind per chart', () => {
     const kinds = Object.fromEntries(EXAMPLES.map((e) => [e.id, exampleKind(e)]))
     expect(kinds).toMatchObject({ 'truncated-hbars': 'hbar', pie: 'pie', bubbles: 'point' })
