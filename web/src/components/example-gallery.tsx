@@ -1,18 +1,6 @@
-import {
-  ChartArea,
-  ChartBar,
-  ChartColumn,
-  ChartLine,
-  ChartPie,
-  ChartScatter,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
-import { useRef } from 'react'
+import { ChartArea, ChartBar, ChartColumn, ChartLine, ChartPie, ChartScatter } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
-
-import { type Example, exampleKind, ruleLabel } from '@/examples'
+import { type Example, type MatplotlibExample, exampleKind, ruleLabel } from '@/examples'
 import { cn } from '@/lib/utils'
 
 const ICONS = {
@@ -26,103 +14,105 @@ const ICONS = {
 
 interface ExampleGalleryProps {
   examples: Example[]
+  matplotlibExamples?: MatplotlibExample[]
   activeId: string | null
   onLoad: (example: Example) => void
+  onLoadMatplotlib?: (example: MatplotlibExample) => void
 }
 
-/** One-click misleading charts: each card loads its spec and analyzes it. */
-export function ExampleGallery({ examples, activeId, onLoad }: ExampleGalleryProps) {
-  const list = useRef<HTMLUListElement>(null)
-  const page = (direction: 1 | -1): void => {
-    const element = list.current
-    if (!element) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    element.scrollBy({
-      left: direction * element.clientWidth * 0.8,
-      behavior: reduce ? 'auto' : 'smooth',
-    })
-  }
+interface EntryProps {
+  id: string
+  title: string
+  blurb: string
+  rules: string[]
+  icon?: (typeof ICONS)[keyof typeof ICONS]
+  active: boolean
+  onClick: () => void
+}
+
+function Entry({ id, title, blurb, rules, icon: Icon, active, onClick }: EntryProps) {
   return (
-    <section aria-labelledby="gallery-heading" className="space-y-3">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="gallery-heading" className="text-sm font-medium">
-            Try a misleading chart
-          </h2>
-          <p className="text-xs text-muted-foreground">One click loads and analyzes it.</p>
-        </div>
-        <div className="flex gap-1">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Scroll examples left"
-            onClick={() => {
-              page(-1)
-            }}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Scroll examples right"
-            onClick={() => {
-              page(1)
-            }}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      </div>
-      <ul
-        ref={list}
-        aria-label="Example gallery"
-        className="-mx-4 flex snap-x snap-mandatory scroll-px-4 [scrollbar-width:thin] gap-3 overflow-x-auto px-4 pb-3"
+    <li className="border-t border-rule">
+      <button
+        type="button"
+        aria-pressed={active}
+        aria-describedby={`example-${id}`}
+        className={cn(
+          'group flex h-full w-full flex-col gap-1.5 py-4 pr-2 text-left transition-colors',
+          active && 'shadow-[inset_0_3px_0_var(--issue)]',
+        )}
+        onClick={onClick}
       >
-        {examples.map((example) => {
-          const Icon = ICONS[exampleKind(example)]
-          const active = example.id === activeId
-          return (
-            <li key={example.id} className="w-60 shrink-0 snap-start">
-              <button
-                type="button"
-                aria-pressed={active}
-                aria-describedby={`example-${example.id}`}
-                className={cn(
-                  'flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-3.5 text-left transition-colors outline-none hover:border-foreground/20 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50',
-                  active && 'border-highlight/60 bg-highlight/5 hover:border-highlight/60',
-                )}
-                onClick={() => {
-                  onLoad(example)
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="text-sm leading-tight font-medium">{example.title}</span>
-                </span>
-                <span
-                  id={`example-${example.id}`}
-                  className="text-xs text-pretty text-muted-foreground"
-                >
-                  {example.blurb}
-                </span>
-                <span className="mt-auto flex flex-wrap gap-1 pt-1">
-                  {example.rules.map((rule) => (
-                    <span
-                      key={rule}
-                      className="rounded-full bg-muted px-1.5 py-0.5 text-[0.65rem] text-muted-foreground"
-                    >
-                      {ruleLabel(rule)}
-                    </span>
-                  ))}
-                </span>
-              </button>
-            </li>
-          )
-        })}
+        <span className="kicker flex items-center gap-1.5 text-ink-2">
+          {Icon && <Icon aria-hidden className="size-3.5 stroke-[1.5]" />}
+          {rules.map(ruleLabel).join(' · ')}
+        </span>
+        <span className="font-serif text-lg leading-snug font-semibold text-ink underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-ink">
+          {title}
+        </span>
+        <span id={`example-${id}`} className="text-sm text-pretty text-ink-2">
+          {blurb}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** An index of misleading charts. Each entry loads its chart and analyzes it. */
+export function ExampleGallery({
+  examples,
+  matplotlibExamples = [],
+  activeId,
+  onLoad,
+  onLoadMatplotlib,
+}: ExampleGalleryProps) {
+  const grid = 'grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4'
+  return (
+    <section aria-labelledby="gallery-heading" className="space-y-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-ink pb-2">
+        <h2 id="gallery-heading" className="font-serif text-[1.75rem] font-semibold tracking-tight">
+          Misleading charts to check
+        </h2>
+        <p className="text-sm text-ink-2">
+          One per distortion, plus a few with several. Click to check.
+        </p>
+      </div>
+      <ul aria-label="Example gallery" className={grid}>
+        {examples.map((example) => (
+          <Entry
+            key={example.id}
+            id={example.id}
+            title={example.title}
+            blurb={example.blurb}
+            rules={example.rules}
+            icon={ICONS[exampleKind(example)]}
+            active={example.id === activeId}
+            onClick={() => {
+              onLoad(example)
+            }}
+          />
+        ))}
       </ul>
+      {matplotlibExamples.length > 0 && onLoadMatplotlib && (
+        <div className="space-y-3 pt-2">
+          <h3 className="kicker text-ink-2">From matplotlib code, read without running it</h3>
+          <ul aria-label="matplotlib examples" className={grid}>
+            {matplotlibExamples.map((example) => (
+              <Entry
+                key={example.id}
+                id={example.id}
+                title={example.title}
+                blurb={example.blurb}
+                rules={example.rules}
+                active={example.id === activeId}
+                onClick={() => {
+                  onLoadMatplotlib(example)
+                }}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

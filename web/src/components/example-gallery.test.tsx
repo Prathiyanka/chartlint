@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { EXAMPLES, exampleKind, ruleLabel } from '@/examples'
+import { EXAMPLES, MATPLOTLIB_EXAMPLES, exampleKind, ruleLabel } from '@/examples'
 
 import { ExampleGallery } from './example-gallery'
 
@@ -29,14 +29,26 @@ describe('ExampleGallery', () => {
     expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ id: 'dual-axis' }))
   })
 
-  it('pages the list with buttons', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  it('lists matplotlib examples separately and loads them', async () => {
+    const onLoadMatplotlib = vi.fn()
+    render(
+      <ExampleGallery
+        examples={EXAMPLES}
+        matplotlibExamples={MATPLOTLIB_EXAMPLES}
+        activeId={null}
+        onLoad={vi.fn()}
+        onLoadMatplotlib={onLoadMatplotlib}
+      />,
+    )
+    const list = screen.getByRole('list', { name: 'matplotlib examples' })
+    await userEvent.click(within(list).getByRole('button', { name: /Years as text/ }))
+    expect(onLoadMatplotlib).toHaveBeenCalledWith(expect.objectContaining({ id: 'mpl-years' }))
+  })
+
+  it('shows every example at once, with no carousel', () => {
     render(<ExampleGallery examples={EXAMPLES} activeId={null} onLoad={vi.fn()} />)
     const list = screen.getByRole('list', { name: 'Example gallery' })
-    const scrollBy = vi.fn()
-    list.scrollBy = scrollBy
-    await userEvent.click(screen.getByRole('button', { name: 'Scroll examples right' }))
-    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
-    vi.unstubAllGlobals()
+    expect(within(list).getAllByRole('button')).toHaveLength(EXAMPLES.length)
+    expect(screen.queryByRole('button', { name: /Scroll examples/ })).not.toBeInTheDocument()
   })
 })

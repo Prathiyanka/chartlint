@@ -35,8 +35,8 @@ const MARK_LABELS: Record<CartesianMark, string> = {
 }
 
 const fieldClass =
-  'h-8 rounded-md border border-input bg-transparent px-2 text-sm tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30'
-const rangeClass = 'h-1.5 w-full cursor-pointer accent-primary'
+  'figures h-8 rounded-sm border border-rule bg-paper px-2 text-sm text-ink focus-visible:border-ink'
+const rangeClass = 'h-1 w-full cursor-pointer accent-[var(--ink)]'
 
 /** Spec edits and rule thresholds that re-run the analysis live. */
 export function WhatIfPanel({
@@ -57,7 +57,7 @@ export function WhatIfPanel({
   return (
     <div className="space-y-6">
       <div className="flex min-h-7 items-center justify-between gap-3">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
+        <p className="flex items-center gap-1.5 text-sm text-ink-2" aria-live="polite">
           {updating ? (
             <>
               <LoaderCircle className="size-3.5 animate-spin" />
@@ -76,13 +76,13 @@ export function WhatIfPanel({
       </div>
 
       {error && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive">
+        <p role="alert" className="border-l-2 border-issue py-1 pl-3 text-sm text-issue">
           {error}
         </p>
       )}
 
       <section className="space-y-4" aria-labelledby="what-if-chart">
-        <h3 id="what-if-chart" className="text-xs font-medium text-muted-foreground uppercase">
+        <h3 id="what-if-chart" className="kicker text-ink-2">
           Chart
         </h3>
         {facts.y ? (
@@ -94,7 +94,7 @@ export function WhatIfPanel({
             }}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">This chart has no quantitative y-axis.</p>
+          <p className="text-sm text-ink-2">This chart has no quantitative y-axis.</p>
         )}
         <MarkControl
           facts={facts}
@@ -106,12 +106,12 @@ export function WhatIfPanel({
       </section>
 
       <section className="space-y-2" aria-labelledby="what-if-rules">
-        <h3 id="what-if-rules" className="text-xs font-medium text-muted-foreground uppercase">
+        <h3 id="what-if-rules" className="kicker text-ink-2">
           Rule thresholds
         </h3>
-        {rulesError && <p className="text-sm text-muted-foreground">{rulesError}</p>}
-        {!rules && !rulesError && <p className="text-sm text-muted-foreground">Loading rules…</p>}
-        <div className="divide-y rounded-lg border">
+        {rulesError && <p className="text-sm text-ink-2">{rulesError}</p>}
+        {!rules && !rulesError && <p className="text-sm text-ink-2">Loading rules…</p>}
+        <div className="divide-y divide-rule border-y border-rule">
           {tunable.map((rule) => (
             <RuleSettings
               key={rule.id}
@@ -151,8 +151,7 @@ function YStartControl({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium">
-          Y-axis starts at{' '}
-          <span className="font-normal text-muted-foreground">(originally {y.start})</span>
+          Y-axis starts at <span className="font-normal text-ink-2">(originally {y.start})</span>
         </label>
         <div className="flex items-center gap-1.5">
           {value !== null && (
@@ -192,7 +191,7 @@ function YStartControl({
           onChange(event.target.valueAsNumber)
         }}
       />
-      <div className="flex justify-between text-[0.7rem] text-muted-foreground tabular-nums">
+      <div className="flex justify-between text-[0.7rem] text-ink-2 tabular-nums">
         <span>{lo}</span>
         <span>{hi}</span>
       </div>
@@ -254,16 +253,12 @@ function RuleSettings({
   const count = Object.keys(overrides).length
   return (
     <details className="group/rule">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-sm outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open/rule:rotate-90" />
-        <span className="font-medium">{rule.title}</span>
-        {count > 0 && (
-          <span className="ml-auto rounded-full bg-highlight/15 px-1.5 text-[0.7rem] font-medium text-highlight tabular-nums">
-            {count} changed
-          </span>
-        )}
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-2.5 text-sm select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-3.5 text-ink-2 transition-transform group-open/rule:rotate-90" />
+        <span className="font-semibold">{rule.title}</span>
+        {count > 0 && <span className="figures ml-auto text-sm text-ink">{count} changed</span>}
       </summary>
-      <div className="space-y-4 px-3 pt-1 pb-4">
+      <div className="space-y-4 pt-1 pb-4 pl-5">
         {rule.settings.map((info) => (
           <SettingControl
             key={info.name}
@@ -297,7 +292,7 @@ function SettingControl({
       {info.label}
     </label>
   )
-  const help = <p className="text-xs text-pretty text-muted-foreground">{info.description}</p>
+  const help = <p className="text-xs text-pretty text-ink-2">{info.description}</p>
 
   if (info.kind === 'boolean') {
     return (
@@ -306,7 +301,7 @@ function SettingControl({
           <input
             id={id}
             type="checkbox"
-            className="size-4 accent-primary"
+            className="size-4 accent-[var(--ink)]"
             checked={value === true}
             onChange={(event) => {
               onChange(event.target.checked)

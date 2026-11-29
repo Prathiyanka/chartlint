@@ -35,6 +35,15 @@ function mockFetch(status: number, body: unknown): ReturnType<typeof vi.fn> {
   return fetchMock
 }
 
+/** The first POST /api/analyze call (rules also load on page load). */
+function analyzeCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit] {
+  const call = (fetchMock.mock.calls as [string, RequestInit][]).find(
+    ([url]) => url === '/api/analyze',
+  )
+  if (!call) throw new Error('no /api/analyze call')
+  return call
+}
+
 function editorText(): string {
   return screen.getByLabelText<HTMLTextAreaElement>('Vega-Lite JSON').value
 }
@@ -53,7 +62,9 @@ afterEach(() => {
 describe('App shell', () => {
   it('renders the product headline', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/honest version/i)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Does this chart show what the data says?',
+    )
   })
 
   it('cycles light → dark and persists the choice', async () => {
@@ -84,12 +95,13 @@ describe('Analysis', () => {
 
     const issues = await screen.findByRole('list', { name: 'Issues' })
     expect(within(issues).getByText("Bar chart y-axis doesn't start at zero")).toBeInTheDocument()
-    expect(within(issues).getByText('high')).toBeInTheDocument()
+    expect(within(issues).getByText('Serious')).toBeInTheDocument()
+    expect(screen.getByText('Likely misleading')).toBeInTheDocument()
     expect(screen.getByLabelText('Misleadingness score 92 out of 100')).toBeInTheDocument()
     expect(screen.getByText('Fixed: Start the y-axis at 0')).toBeInTheDocument()
     expect(screen.getByText('y-axis range')).toBeInTheDocument()
 
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const [url, init] = analyzeCall(fetchMock)
     expect(url).toBe('/api/analyze')
     expect(JSON.parse(init.body as string)).toMatchObject({ vega_lite: { mark: { type: 'bar' } } })
 
@@ -117,7 +129,7 @@ describe('Analysis', () => {
     mockFetch(200, honestResponse)
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
-    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    expect(await screen.findByText('No issues found')).toBeInTheDocument()
     expect(screen.getByText(/Nothing to correct/)).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Corrected chart' })).not.toBeInTheDocument()
   })
@@ -130,7 +142,8 @@ describe('Analysis', () => {
     await userEvent.type(input, 'not json')
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Invalid JSON/)
-    expect(fetchMock).not.toHaveBeenCalled()
+    const urls = (fetchMock.mock.calls as [string][]).map(([url]) => url)
+    expect(urls).not.toContain('/api/analyze')
   })
 
   it('shows API errors with their input path', async () => {
@@ -163,7 +176,7 @@ describe('Analysis', () => {
     expect(card).toHaveAttribute('aria-pressed', 'true')
     expect(editorText()).toContain('"independent"')
     expect(await screen.findByRole('list', { name: 'Issues' })).toBeInTheDocument()
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const [, init] = analyzeCall(fetchMock)
     expect(JSON.parse(init.body as string)).toMatchObject({
       vega_lite: { resolve: { scale: { y: 'independent' } } },
     })
@@ -241,7 +254,7 @@ describe('What-if', () => {
     fireEvent.change(slider, { target: { value: '50' } })
     fireEvent.change(slider, { target: { value: '0' } }) // only the settled value is sent
 
-    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    expect(await screen.findByText('No issues found')).toBeInTheDocument()
     const bodies = analyzeBodies(fetchMock)
     expect(bodies).toHaveLength(2)
     expect(bodies[1]).toMatchObject({
@@ -288,7 +301,7 @@ describe('Slow server', () => {
     await vi.advanceTimersByTimeAsync(SLOW_REQUEST_MS + 10)
     expect(screen.getByRole('status')).toHaveTextContent(/Waking up the server/)
     respond(new Response(JSON.stringify(honestResponse), { status: 200 }))
-    expect(await screen.findByText(/No issues found/)).toBeInTheDocument()
+    expect(await screen.findByText('No issues found')).toBeInTheDocument()
     expect(screen.queryByText(/Waking up the server/)).not.toBeInTheDocument()
     vi.useRealTimers()
   })
@@ -303,7 +316,7 @@ describe('matplotlib input', () => {
     expect(editor.value).toContain('import matplotlib.pyplot as plt')
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     await screen.findByRole('list', { name: 'Issues' })
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const [, init] = analyzeCall(fetchMock)
     const body = JSON.parse(init.body as string) as Record<string, unknown>
     expect(body.matplotlib).toContain('ax.set_ylim(100, 110)')
     expect(body).not.toHaveProperty('vega_lite')
@@ -313,12 +326,12 @@ describe('matplotlib input', () => {
     const fetchMock = mockFetch(200, misleadingResponse)
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
-    const examples = screen.getByRole('group', { name: 'matplotlib examples' })
-    const twinx = within(examples).getByRole('button', { name: 'Two y-axes with twinx' })
+    const examples = screen.getByRole('list', { name: 'matplotlib examples' })
+    const twinx = within(examples).getByRole('button', { name: /Two y-axes with twinx/ })
     await userEvent.click(twinx)
     expect(twinx).toHaveAttribute('aria-pressed', 'true')
     await screen.findByRole('list', { name: 'Issues' })
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const [, init] = analyzeCall(fetchMock)
     expect((JSON.parse(init.body as string) as { matplotlib: string }).matplotlib).toContain(
       'ax.twinx()',
     )
@@ -344,5 +357,52 @@ describe('matplotlib input', () => {
     await userEvent.click(screen.getByRole('button', { name: 'matplotlib' }))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('at line 1')
+  })
+})
+
+describe('Landing', () => {
+  it('takes the rule count from GET /rules', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(url === '/api/rules' ? [{}, {}, {}] : misleadingResponse)),
+        ),
+      ),
+    )
+    render(<App />)
+    expect(await screen.findByText(/checks a chart for 3 common distortions/)).toBeInTheDocument()
+  })
+
+  it('reads without a number until the rules arrive', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => undefined)),
+    )
+    render(<App />)
+    expect(screen.getByText(/checks a chart for common distortions/)).toBeInTheDocument()
+  })
+
+  it('gets into a gallery chart in one click', async () => {
+    const fetchMock = mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: /Check a misleading chart/ }))
+    expect(await screen.findByRole('list', { name: 'Issues' })).toBeInTheDocument()
+    expect(JSON.parse(analyzeCall(fetchMock)[1].body as string)).toMatchObject({
+      vega_lite: { title: 'Revenue grew 7% this year' },
+    })
+  })
+})
+
+describe('Notes', () => {
+  it('numbers each note and pairs the number with its title', async () => {
+    mockFetch(200, misleadingResponse)
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    const issues = await screen.findByRole('list', { name: 'Issues' })
+    expect(within(issues).getByRole('heading', { level: 3 })).toHaveTextContent(
+      "Note 1: Bar chart y-axis doesn't start at zero",
+    )
+    expect(screen.getByRole('complementary', { name: "Editor's notes" })).toBeInTheDocument()
   })
 })

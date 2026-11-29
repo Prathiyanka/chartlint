@@ -1,17 +1,22 @@
-import { LoaderCircle, Play } from 'lucide-react'
+import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ChartComparison } from '@/components/chart-comparison'
 import { ExampleGallery } from '@/components/example-gallery'
 import { IssueList } from '@/components/issue-list'
-import { Logo } from '@/components/logo'
+import { Masthead } from '@/components/masthead'
 import { ScoreSummary } from '@/components/score-summary'
-import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import type { ChartMarker } from '@/components/vega-chart'
 import { WhatIfPanel } from '@/components/what-if-panel'
-import { EXAMPLES, type Example, MATPLOTLIB_EXAMPLES, exampleText } from '@/examples'
+import {
+  EXAMPLES,
+  type Example,
+  MATPLOTLIB_EXAMPLES,
+  type MatplotlibExample,
+  exampleText,
+} from '@/examples'
 import { useDebounced } from '@/hooks/use-debounced'
 import {
   type AnalyzeResponse,
@@ -23,13 +28,16 @@ import {
   fetchRules,
   warmUp,
 } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { NO_EDITS, type SpecEdits, applyEdits, describeSpec, hasEdits } from '@/lib/what-if'
+
+type Language = 'vega-lite' | 'matplotlib'
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string; path?: string }
-  | { kind: 'done'; result: AnalyzeResponse }
+  | { kind: 'done'; result: AnalyzeResponse; language: Language }
 
 interface WhatIf {
   edits: SpecEdits
@@ -71,8 +79,6 @@ function errorMessage(error: unknown): string {
 const firstExample = EXAMPLES[0]
 const firstMatplotlib = MATPLOTLIB_EXAMPLES[0]
 
-type Language = 'vega-lite' | 'matplotlib'
-
 function toInput(language: Language, text: string): ChartInput {
   return language === 'matplotlib' ? { matplotlib: text } : { vega_lite: parseSpec(text) }
 }
@@ -83,7 +89,7 @@ export default function App() {
   const [mplText, setMplText] = useState(firstMatplotlib?.code ?? '')
   const text = language === 'matplotlib' ? mplText : vlText
   const setText = language === 'matplotlib' ? setMplText : setVlText
-  const [activeExample, setActiveExample] = useState<string | null>(firstExample?.id ?? null)
+  const [activeExample, setActiveExample] = useState<string | null>(null)
   const results = useRef<HTMLDivElement>(null)
   const scrollToResults = useRef(false)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
@@ -116,7 +122,7 @@ export default function App() {
   const debounced = useDebounced(whatIf, WHAT_IF_DELAY_MS)
   const active = hasEdits(edits) || Object.keys(settings).length > 0
 
-  const run = useCallback(async (input: () => ChartInput) => {
+  const run = useCallback(async (input: () => ChartInput, language: Language) => {
     inFlight.current?.abort()
     const controller = new AbortController()
     inFlight.current = controller
@@ -127,7 +133,7 @@ export default function App() {
       setEdits(NO_EDITS)
       setSettings({})
       setLive(null)
-      setStatus({ kind: 'done', result })
+      setStatus({ kind: 'done', result, language })
     } catch (error) {
       if (controller.signal.aborted) return
       if (error instanceof ApiError) {
@@ -162,9 +168,9 @@ export default function App() {
     }
   }, [base, debounced])
 
-  // Rule settings are only needed once there's a chart to tune.
+  // Rules give the landing page its count and the what-if panel its settings.
   useEffect(() => {
-    if (!base || rules || rulesError) return
+    if (rules || rulesError) return
     const controller = new AbortController()
     fetchRules(controller.signal).then(setRules, (error: unknown) => {
       if (!controller.signal.aborted) {
@@ -174,7 +180,7 @@ export default function App() {
     return () => {
       controller.abort()
     }
-  }, [base, rules, rulesError])
+  }, [rules, rulesError])
 
   useEffect(() => {
     if (status.kind !== 'done' || !scrollToResults.current) return
@@ -190,18 +196,18 @@ export default function App() {
       setVlText(spec)
       setActiveExample(example.id)
       scrollToResults.current = true
-      void run(() => toInput('vega-lite', spec))
+      void run(() => toInput('vega-lite', spec), 'vega-lite')
     },
     [run],
   )
 
   const loadMatplotlib = useCallback(
-    (code: string, id: string) => {
+    (example: MatplotlibExample) => {
       setLanguage('matplotlib')
-      setMplText(code)
-      setActiveExample(id)
+      setMplText(example.code)
+      setActiveExample(example.id)
       scrollToResults.current = true
-      void run(() => toInput('matplotlib', code))
+      void run(() => toInput('matplotlib', example.code), 'matplotlib')
     },
     [run],
   )
@@ -222,54 +228,81 @@ export default function App() {
   const updating = active && live?.key !== whatIf
   const highlight = report?.issues.find((issue) => issue.id === selectedIssue)?.regions
   const facts = useMemo(() => (base ? describeSpec(base.original_vega_lite) : null), [base])
+  const markers = useMemo<ChartMarker[]>(
+    () =>
+      (report?.issues ?? []).map((issue, i) => ({
+        number: i + 1,
+        regions: issue.regions,
+        active: issue.id === selectedIssue,
+      })),
+    [report, selectedIssue],
+  )
+  const ruleCount = rules?.length
+  const chartTitle = shown ? titleOf(shown.original_vega_lite) : null
+  const rows = shown ? rowCount(shown.original_vega_lite) : 0
+  const inputLabel =
+    status.kind === 'done' && status.language === 'matplotlib'
+      ? 'matplotlib code, read without running it'
+      : 'Vega-Lite spec'
+  const startHere = firstExample
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex min-h-svh flex-col bg-paper text-ink">
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 bg-paper px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <Logo className="size-6" />
-            ChartLint
-          </span>
-          <nav aria-label="Site" className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" asChild>
-              <a href="https://github.com/Prathiyanka/chartlint" target="_blank" rel="noreferrer">
-                GitHub
-              </a>
-            </Button>
-            <ThemeToggle />
-          </nav>
-        </div>
-      </header>
+      <Masthead />
 
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-10">
-        <div className="max-w-2xl space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-            Find out how a chart misleads, and see the honest version.
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
+        <section className="max-w-3xl space-y-5 py-12 sm:py-16" aria-labelledby="headline">
+          <p className="kicker text-issue">Fact check your charts</p>
+          <h1
+            id="headline"
+            className="font-serif text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[2.75rem]"
+          >
+            Does this chart show what the data says?
           </h1>
-          <p className="text-pretty text-muted-foreground sm:text-lg">
-            ChartLint checks a Vega-Lite chart for nine common distortions, explains each one in
-            plain language, and draws a corrected chart you can compare with the original.
+          <p className="max-w-2xl text-lg text-pretty text-ink-2">
+            ChartLint checks a chart for{' '}
+            {ruleCount !== undefined
+              ? `${String(ruleCount)} common distortions`
+              : 'common distortions'}
+            , explains each one, and draws a corrected version you can compare with the original.
           </p>
-        </div>
+          {startHere && (
+            <Button
+              size="lg"
+              className="h-11 gap-2 rounded-sm px-5 text-base"
+              onClick={() => {
+                loadExample(startHere)
+              }}
+            >
+              Check a misleading chart
+              <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </section>
 
-        <ExampleGallery examples={EXAMPLES} activeId={activeExample} onLoad={loadExample} />
+        <ExampleGallery
+          examples={EXAMPLES}
+          matplotlibExamples={MATPLOTLIB_EXAMPLES}
+          activeId={activeExample}
+          onLoad={loadExample}
+          onLoadMatplotlib={loadMatplotlib}
+        />
 
         {status.kind === 'loading' && slow && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-sm"
+            className="mt-10 flex items-start gap-3 border-l-2 border-ink py-1 pl-4"
           >
-            <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
+            <LoaderCircle aria-hidden className="mt-1 size-4 shrink-0 animate-spin text-ink-2" />
             <p>
-              <span className="font-medium">Waking up the server…</span>{' '}
-              <span className="text-muted-foreground">
+              <span className="font-semibold">Waking up the server…</span>{' '}
+              <span className="text-ink-2">
                 The free server sleeps when nobody's using it. The first analysis can take up to a
                 minute; after that it's quick.
               </span>
@@ -278,110 +311,107 @@ export default function App() {
         )}
 
         {shown && report && (
-          <div
+          <article
             ref={results}
-            className="grid scroll-mt-6 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+            aria-label="Fact check"
+            className="mt-14 scroll-mt-6 border-t-2 border-ink pt-8"
           >
-            <Card>
-              <CardHeader>
-                <CardTitle>Original vs. corrected</CardTitle>
-                <CardDescription>
-                  {shown.corrected_vega_lite
-                    ? 'The corrected chart has every automatic fix applied.'
-                    : 'As the author drew it.'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+            <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+              <figure className="min-w-0 space-y-5">
+                <div className="space-y-2">
+                  <p className="kicker text-ink-2">The chart</p>
+                  <h2 className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
+                    {chartTitle ?? 'Untitled chart'}
+                  </h2>
+                </div>
                 <ChartComparison
                   original={shown.original_vega_lite}
                   corrected={shown.corrected_vega_lite ?? null}
                   highlight={highlight}
+                  markers={markers}
                 />
-              </CardContent>
-            </Card>
+                <figcaption className="border-t border-rule pt-2 text-sm text-ink-3">
+                  From a {inputLabel} · {rows} {rows === 1 ? 'row' : 'rows'} of data
+                  {report.notices.map((notice, i) => (
+                    <span key={`${notice.code}-${String(i)}`} className="block">
+                      {notice.message}
+                    </span>
+                  ))}
+                </figcaption>
+              </figure>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Findings</CardTitle>
-                <CardDescription>Select an issue to highlight it on the charts.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
+              <aside className="min-w-0 space-y-6" aria-label="Editor's notes">
                 <ScoreSummary
                   score={report.score}
                   issues={report.issues}
                   baseline={active && base ? base.report.score.score : undefined}
                 />
-                <IssueList
-                  issues={report.issues}
-                  fixes={report.fixes}
-                  unfixed={report.unfixed}
-                  selectedId={selectedIssue}
-                  onSelect={setSelectedIssue}
-                />
-                {report.notices.length > 0 && (
-                  <ul className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
-                    {report.notices.map((notice, i) => (
-                      <li key={`${notice.code}-${String(i)}`}>{notice.message}</li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                <div className="space-y-3">
+                  <h2 className="kicker text-ink-2">
+                    Editor's notes
+                    {report.issues.length > 0 && (
+                      <span className="ml-2 font-normal tracking-normal normal-case">
+                        Select a note to mark it on the chart.
+                      </span>
+                    )}
+                  </h2>
+                  <IssueList
+                    issues={report.issues}
+                    fixes={report.fixes}
+                    unfixed={report.unfixed}
+                    selectedId={selectedIssue}
+                    onSelect={setSelectedIssue}
+                  />
+                </div>
+              </aside>
+            </div>
+          </article>
         )}
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          <Card>
-            <CardHeader>
-              <CardTitle>Your chart</CardTitle>
-              <CardDescription>
-                {language === 'matplotlib'
-                  ? 'matplotlib code is read without running it, so only literal data and common calls work. Press Ctrl+Enter to analyze.'
-                  : 'A Vega-Lite spec with inline data. Press Ctrl+Enter to analyze.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+        <section aria-labelledby="own-chart" className="mt-16 mb-16 border-t-2 border-ink pt-8">
+          <h2 id="own-chart" className="font-serif text-[1.75rem] font-semibold tracking-tight">
+            Check your own chart
+          </h2>
+          <p className="mt-1 text-ink-2">
+            Paste a Vega-Lite spec or matplotlib code, then adjust the chart and watch the verdict
+            respond.
+          </p>
+          <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+            <div className="min-w-0 space-y-4">
               <div
                 role="group"
                 aria-label="Input format"
-                className="inline-flex rounded-lg border p-0.5"
+                className="flex gap-5 border-b border-rule"
               >
                 {(['vega-lite', 'matplotlib'] as const).map((value) => (
-                  <Button
+                  <button
                     key={value}
-                    variant={language === value ? 'secondary' : 'ghost'}
-                    size="xs"
+                    type="button"
                     aria-pressed={language === value}
+                    className={cn(
+                      '-mb-px border-b-2 pb-2 text-sm transition-colors',
+                      language === value
+                        ? 'border-ink font-semibold text-ink'
+                        : 'border-transparent text-ink-2 hover:text-ink',
+                    )}
                     onClick={() => {
                       setLanguage(value)
                     }}
                   >
                     {value === 'vega-lite' ? 'Vega-Lite' : 'matplotlib'}
-                  </Button>
+                  </button>
                 ))}
               </div>
-              {language === 'matplotlib' && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="matplotlib examples">
-                  {MATPLOTLIB_EXAMPLES.map((example) => (
-                    <Button
-                      key={example.id}
-                      variant="outline"
-                      size="sm"
-                      aria-pressed={activeExample === example.id}
-                      title={example.blurb}
-                      onClick={() => {
-                        loadMatplotlib(example.code, example.id)
-                      }}
-                    >
-                      {example.title}
-                    </Button>
-                  ))}
-                </div>
-              )}
+              <p className="text-sm text-ink-2">
+                {language === 'matplotlib'
+                  ? 'matplotlib code is read without running it, so only literal data and common calls work.'
+                  : 'A Vega-Lite spec with inline data.'}{' '}
+                Press Ctrl+Enter to check.
+              </p>
               <Textarea
                 aria-label={language === 'matplotlib' ? 'matplotlib code' : 'Vega-Lite JSON'}
                 spellCheck={false}
-                className="h-80 resize-y font-mono text-xs leading-relaxed"
+                className="h-80 resize-y rounded-sm border-rule bg-surface font-mono text-[0.8rem] leading-relaxed"
                 value={text}
                 onChange={(event) => {
                   setText(event.target.value)
@@ -390,49 +420,39 @@ export default function App() {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault()
-                    void run(() => toInput(language, text))
+                    void run(() => toInput(language, text), language)
                   }
                 }}
               />
               {language === 'matplotlib' && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-ink-2">
                   Computed data, loops or other libraries? Run{' '}
-                  <code className="rounded bg-muted px-1 py-0.5 font-mono">
+                  <code className="bg-surface px-1 py-0.5 font-mono text-[0.8rem]">
                     chartlint check script.py
                   </code>{' '}
                   on your machine instead. It runs the script and inspects the real figures.
                 </p>
               )}
               {status.kind === 'error' && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"
-                >
-                  <p className="font-medium text-destructive">{status.message}</p>
+                <div role="alert" className="border-l-2 border-issue py-1 pl-4">
+                  <p className="font-semibold text-issue">{status.message}</p>
                   {status.path && (
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">at {status.path}</p>
+                    <p className="mt-1 font-mono text-[0.8rem] text-ink-2">at {status.path}</p>
                   )}
                 </div>
               )}
               <Button
-                onClick={() => void run(() => toInput(language, text))}
+                onClick={() => void run(() => toInput(language, text), language)}
                 disabled={status.kind === 'loading'}
-                className="w-full sm:w-auto"
+                className="h-10 rounded-sm px-5"
               >
-                {status.kind === 'loading' ? <LoaderCircle className="animate-spin" /> : <Play />}
+                {status.kind === 'loading' && <LoaderCircle aria-hidden className="animate-spin" />}
                 Analyze
               </Button>
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>What if…</CardTitle>
-              <CardDescription>
-                Try other choices for this chart, or tune how strict each rule is.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            <div className="min-w-0 space-y-3">
+              <h3 className="font-serif text-xl font-semibold">Adjust the chart</h3>
               {base && facts ? (
                 <WhatIfPanel
                   facts={facts}
@@ -450,21 +470,57 @@ export default function App() {
                   }}
                 />
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Analyze a chart first, then change it here and watch the score respond.
+                <p className="text-ink-2">
+                  Check a chart first, then change it here and watch the verdict respond.
                 </p>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:justify-between">
-          <p>Rules run on the server; nothing you paste is stored.</p>
-          <p>FastAPI · Pydantic · React · Vega-Lite · MIT licensed</p>
+      <footer id="how" className="border-t-2 border-ink">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-ink-2 sm:grid-cols-3 sm:px-6">
+          <div className="space-y-1">
+            <h2 className="kicker text-ink">How it works</h2>
+            <p>
+              Each chart is read into one typed description. Rules check it for distortions, each
+              fix is re-checked, and the corrected chart is drawn from the fixed description.
+            </p>
+          </div>
+          <div className="space-y-1">
+            <h2 className="kicker text-ink">What it doesn't do</h2>
+            <p>
+              ChartLint checks how data is drawn. It can't tell whether the data itself is right, so
+              "no issues found" never means "true".
+            </p>
+          </div>
+          <div className="space-y-1">
+            <h2 className="kicker text-ink">Colophon</h2>
+            <p>
+              Nothing you paste is stored. Built with FastAPI, Pydantic, React and Vega-Lite. Set in
+              Newsreader and Source Sans 3. MIT licensed.
+            </p>
+          </div>
         </div>
       </footer>
     </div>
   )
+}
+
+function titleOf(spec: Record<string, unknown>): string | null {
+  const title = spec.title
+  if (typeof title === 'string') return title
+  if (typeof title === 'object' && title !== null && 'text' in title) {
+    const text = title.text
+    return typeof text === 'string' ? text : null
+  }
+  return null
+}
+
+function rowCount(spec: Record<string, unknown>): number {
+  const data = spec.data
+  if (typeof data !== 'object' || data === null || !('values' in data)) return 0
+  const values = data.values
+  return Array.isArray(values) ? values.length : 0
 }
