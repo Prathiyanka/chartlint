@@ -11,19 +11,19 @@
 
 **[chartlint.vercel.app](https://chartlint.vercel.app)** (web app on Vercel; API at [chartlint-api.onrender.com](https://chartlint-api.onrender.com/health) on Render). The API runs on a free plan that sleeps when idle, so the first analysis can take up to a minute while it wakes. The app tells you when that's happening.
 
-![Demo: a gallery chart is analyzed, the comparison divider is dragged across, and clicking the issue highlights the truncated axis and the hidden 0 to 100 band](docs/images/chartlint-demo.gif)
+![Demo: one click checks a misleading chart, the divider is dragged between the chart as published and corrected, and selecting note 1 outlines the truncated axis and the hidden 0 to 100 band](docs/images/chartlint-demo.gif)
 
-**1. Pick a misleading chart from the gallery.** One click loads and analyzes it.
+**1. Pick a misleading chart from the index.** One click loads and checks it.
 
-![The example gallery: twelve misleading charts, each tagged with the rules it breaks](docs/images/gallery.jpg)
+![The example index: twelve misleading charts, each labeled with the distortions it shows](docs/images/gallery.jpg)
 
-**2. Compare the original and corrected charts.** Drag the divider, and click an issue to highlight it. Here, the truncated axis is outlined on the original (left), and the band it hid (0 to 100) is outlined on the corrected chart (right).
+**2. Read the verdict and the editor's notes.** Drag the divider between the chart as published and corrected, and select a note to mark it on the chart. Here, note 1 outlines the truncated axis on the original (left), and the band it hid (0 to 100) is marked on the corrected chart (right).
 
-![The comparison slider with the truncated y-axis highlighted on both charts](docs/images/slider-highlight.jpg)
+![A fact-check view: the chart with a divider and a numbered note marker, and a "Likely misleading" verdict with numbered notes](docs/images/slider-highlight.jpg)
 
-**3. Ask "what if?"** Moving the y-axis start from 100 to 60 drops the score from 92 to 55, and every rule's thresholds can be tuned the same way (dark mode shown).
+**3. Ask "what if?"** Moving the y-axis start from 100 to 60 drops the score from 92 to 55 and the note from serious to moderate, and every rule's thresholds can be tuned the same way (dark mode shown).
 
-![What-if controls re-scoring the chart live, in dark mode](docs/images/what-if-dark.jpg)
+![The same view in dark mode after a what-if change: Score 55 (was 92)](docs/images/what-if-dark.jpg)
 
 ## What it catches
 | Rule id | Catches | Why it misleads | Automatic fix |
@@ -188,7 +188,8 @@ The response, trimmed:
 
 ## Tech used and what I learned
 - **Python:** Pydantic v2 (schema as a typed contract), FastAPI, pytest, ruff, and strict mypy, all in a **uv workspace** monorepo.
-- **Web:** React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, Vega-Lite / vega-embed, Vitest and Testing Library.
+- **Web:** React 19, TypeScript (strict), Vite, Tailwind CSS v4, Vega-Lite / vega-embed, Vitest and Testing Library. Set in Newsreader and Source Sans 3 (self-hosted).
+- **Design:** a fact-check page rather than a dashboard: ink, paper and one red pencil for issues, a graded verdict ("Likely misleading", "Some concerns", "No issues found", never "true"), and numbered editor's notes pinned on the chart. A test checks every text color pair for WCAG AA in both themes.
 - **Design ideas:**
   - A **single intermediate representation** lets N input formats share one analysis pipeline, the same way compilers share an IR.
   - **Rules are plugins** that register themselves.
