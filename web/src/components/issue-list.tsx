@@ -1,4 +1,10 @@
-import type { AppliedFix, Issue, Severity, UnfixedIssue } from '@/generated/analyze-response'
+import type {
+  AppliedFix,
+  Issue,
+  ScoreContribution,
+  Severity,
+  UnfixedIssue,
+} from '@/generated/analyze-response'
 import { type ChangeRow as Row, changeRows } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -47,6 +53,8 @@ interface IssueListProps {
   issues: Issue[]
   fixes: AppliedFix[]
   unfixed?: UnfixedIssue[]
+  /** Each issue's share of the score, shown in its note's header. */
+  contributions?: ScoreContribution[]
   /** The issue whose regions are highlighted on the charts, if any. */
   selectedId?: string | null
   onSelect?: (issueId: string | null) => void
@@ -60,6 +68,7 @@ export function IssueList({
   issues,
   fixes,
   unfixed = [],
+  contributions = [],
   selectedId = null,
   onSelect,
 }: IssueListProps) {
@@ -73,6 +82,7 @@ export function IssueList({
   }
   const fixFor = new Map(fixes.map((fix) => [fix.issue_id, fix]))
   const unfixedFor = new Map(unfixed.map((entry) => [entry.issue_id, entry]))
+  const pointsFor = new Map(contributions.map((c) => [c.issue_id, Math.round(c.share * 100)]))
   return (
     <ol className="divide-y divide-rule border-y border-rule" aria-label="Issues">
       {issues.map((issue, index) => {
@@ -116,7 +126,15 @@ export function IssueList({
                     issue.title
                   )}
                 </h3>
-                <SeverityBadge severity={issue.severity} />
+                <span className="flex shrink-0 items-baseline gap-3">
+                  <SeverityBadge severity={issue.severity} />
+                  {pointsFor.has(issue.id) && (
+                    <span className="figures text-sm text-ink-2">
+                      {pointsFor.get(issue.id)} pts
+                      <span className="sr-only"> of the score</span>
+                    </span>
+                  )}
+                </span>
               </div>
               <p className="text-pretty text-ink-2">{issue.explanation}</p>
               {issue.confidence < 1 && (

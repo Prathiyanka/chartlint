@@ -426,6 +426,9 @@ describe('Notes', () => {
     expect(within(issues).getByRole('heading', { level: 3 })).toHaveTextContent(
       "Note 1: Bar chart y-axis doesn't start at zero",
     )
+    // Each note carries its own share of the score; there's no separate breakdown list.
+    expect(within(issues).getByText(/92 pts/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Score breakdown' })).not.toBeInTheDocument()
     const notes = screen.getByRole('complementary', { name: "Editor's notes" })
     // The what-if controls sit beside the chart, where their effect is visible.
     expect(within(notes).getByRole('heading', { name: 'Adjust the chart' })).toBeInTheDocument()

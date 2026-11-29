@@ -370,6 +370,7 @@ export default function App() {
                     issues={report.issues}
                     fixes={report.fixes}
                     unfixed={report.unfixed}
+                    contributions={report.score.contributions}
                     selectedId={selectedIssue}
                     onSelect={setSelectedIssue}
                   />

@@ -9,15 +9,12 @@ interface ScoreSummaryProps {
   baseline?: number
 }
 
-const TICKS = [0, 25, 50, 75, 100]
+const TICKS = [0, 100]
 
-/** The verdict, the 0–100 score on a ruler, and each numbered note's share of it. */
+/** The verdict and the 0–100 score on a ruler. Each note shows its own share of it. */
 export function ScoreSummary({ score, issues, baseline }: ScoreSummaryProps) {
   const points = Math.round(score.score * 100)
   const verdict = verdictFor(score.score, issues.length)
-  const numbers = new Map(issues.map((issue, i) => [issue.id, i + 1]))
-  const titles = new Map(issues.map((issue) => [issue.id, issue.title]))
-  const contributing = score.contributions.filter((c) => c.share > 0)
   const before = baseline === undefined ? null : Math.round(baseline * 100)
   const red = verdict.kind !== 'no-issues'
 
@@ -65,22 +62,6 @@ export function ScoreSummary({ score, issues, baseline }: ScoreSummaryProps) {
           style={{ left: `${String(points)}%` }}
         />
       </div>
-
-      {contributing.length > 0 && (
-        <ul className="space-y-1 text-sm text-ink-2" aria-label="Score breakdown">
-          {contributing.map((c) => (
-            <li key={c.issue_id} className="flex items-baseline gap-2">
-              <span className="figures font-serif font-semibold text-issue">
-                {numbers.get(c.issue_id)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {titles.get(c.issue_id) ?? c.issue_id}
-              </span>
-              <span className="figures">{Math.round(c.share * 100)} pts</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }
