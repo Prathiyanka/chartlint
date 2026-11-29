@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { honestResponse, misleadingResponse } from '@/test/fixtures'
 
-import App, { SLOW_REQUEST_MS } from './App'
+import App, { SLOW_REQUEST_MS, WHAT_IF_DELAY_MS } from './App'
 
 // jsdom can't render Vega, so a stub records what would have been embedded.
 const embed = vi.hoisted(() => vi.fn(() => Promise.resolve({ finalize: vi.fn() })))
@@ -56,6 +56,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers() // a failing fake-timer test must not leak its clock
   vi.unstubAllGlobals()
 })
 
@@ -247,14 +248,20 @@ describe('What-if', () => {
   }
 
   it('re-analyzes the edited chart after the controls settle', async () => {
+    // Fake timers drive the debounce, so the test doesn't depend on machine speed.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchMock = routeFetch()
     render(<App />)
-    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     const slider = await screen.findByRole('slider', { name: /^Y-axis starts at/ })
     fireEvent.change(slider, { target: { value: '50' } })
+    await vi.advanceTimersByTimeAsync(WHAT_IF_DELAY_MS - 50) // still settling: nothing sent
+    expect(analyzeBodies(fetchMock)).toHaveLength(1)
     fireEvent.change(slider, { target: { value: '0' } }) // only the settled value is sent
+    await vi.advanceTimersByTimeAsync(WHAT_IF_DELAY_MS + 10)
 
-    expect(await screen.findByText('No issues found', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('No issues found')).toBeInTheDocument()
+    vi.useRealTimers()
     const bodies = analyzeBodies(fetchMock)
     expect(bodies).toHaveLength(2)
     expect(bodies[1]).toMatchObject({

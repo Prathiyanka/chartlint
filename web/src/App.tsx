@@ -54,7 +54,7 @@ interface Live {
   error: string | null
 }
 
-const WHAT_IF_DELAY_MS = 350
+export const WHAT_IF_DELAY_MS = 350
 /** After this long, a request is probably waiting for a sleeping server to wake. */
 export const SLOW_REQUEST_MS = 4000
 
