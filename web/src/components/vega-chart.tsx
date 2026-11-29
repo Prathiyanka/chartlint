@@ -22,6 +22,13 @@ interface VegaChartProps {
   markers?: readonly ChartMarker[]
   /** Leave out the spec's own title, when the page shows it above the chart instead. */
   hideTitle?: boolean
+  /**
+   * Re-render at the container's width (Vega-Lite `width: "container"`, `autosize: fit`)
+   * with this total height, instead of the spec's own size. Used when the chart is wider
+   * than the screen: Vega redraws it, so text stays sharp and the scales (and with them
+   * the highlights) stay exact, unlike a CSS transform.
+   */
+  fit?: { height: number }
 }
 
 const NO_REGIONS: readonly Region[] = []
@@ -46,6 +53,7 @@ export function VegaChart({
   highlight = NO_REGIONS,
   markers = NO_MARKERS,
   hideTitle = false,
+  fit,
 }: VegaChartProps) {
   const wrapper = useRef<HTMLDivElement>(null)
   const container = useRef<HTMLDivElement>(null)
@@ -55,10 +63,20 @@ export function VegaChart({
   const [boxes, setBoxes] = useState<HighlightBox[]>([])
   const [placed, setPlaced] = useState<PlacedMarker[]>([])
 
+  const fitHeight = fit?.height
   const shown = useMemo(() => {
-    if (!hideTitle || !('title' in spec)) return spec
-    return Object.fromEntries(Object.entries(spec).filter(([key]) => key !== 'title'))
-  }, [spec, hideTitle])
+    const base =
+      hideTitle && 'title' in spec
+        ? Object.fromEntries(Object.entries(spec).filter(([key]) => key !== 'title'))
+        : spec
+    if (fitHeight === undefined) return base
+    return {
+      ...base,
+      width: 'container',
+      height: fitHeight,
+      autosize: { type: 'fit', contains: 'padding', resize: true },
+    }
+  }, [spec, hideTitle, fitHeight])
 
   useEffect(() => {
     const element = container.current
@@ -140,8 +158,13 @@ export function VegaChart({
   return (
     <div className="min-h-40 overflow-x-auto">
       {/* The role sits on this wrapper: vega-embed rewrites the container's own role. */}
-      <div ref={wrapper} role="img" aria-label={label} className="relative w-fit">
-        <div ref={container} />
+      <div
+        ref={wrapper}
+        role="img"
+        aria-label={label}
+        className={cn('relative', fitHeight === undefined ? 'w-fit' : 'w-full')}
+      >
+        <div ref={container} className={fitHeight === undefined ? undefined : 'w-full'} />
         {visible.map((box) => (
           <div
             key={box.key}

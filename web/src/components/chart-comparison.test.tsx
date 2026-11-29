@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ChartComparison } from './chart-comparison'
 
-vi.mock('vega-embed', () => ({ default: vi.fn(() => Promise.resolve({ finalize: vi.fn() })) }))
+const embed = vi.hoisted(() => vi.fn(() => Promise.resolve({ finalize: vi.fn() })))
+vi.mock('vega-embed', () => ({ default: embed }))
 
 const original = { mark: 'bar' }
 const corrected = { mark: 'line' }
@@ -80,5 +81,70 @@ describe('ChartComparison', () => {
     expect(screen.getByRole('img', { name: 'Original chart' })).toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
     expect(screen.getByText(/Nothing to correct/)).toBeInTheDocument()
+  })
+})
+
+describe('narrow screens', () => {
+  const published = { mark: 'bar', width: 480, height: 280, title: 'Revenue' }
+  const fixed = { mark: 'bar', width: 480, height: 280, title: 'Revenue' }
+
+  /** A ResizeObserver that reports one width for every element it watches. */
+  function reportWidth(width: number): void {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: ResizeObserverCallback
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback
+        }
+        observe(element: Element): void {
+          this.callback(
+            [{ target: element, contentRect: { width } } as unknown as ResizeObserverEntry],
+            this,
+          )
+        }
+        disconnect = vi.fn()
+        unobserve = vi.fn()
+      },
+    )
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    embed.mockClear()
+  })
+
+  function embeddedSpecs(): Record<string, unknown>[] {
+    return (embed.mock.calls as unknown as [unknown, Record<string, unknown>][]).map(
+      ([, spec]) => spec,
+    )
+  }
+
+  it('re-renders both charts at the container width with the same height', async () => {
+    reportWidth(343)
+    render(<ChartComparison original={published} corrected={fixed} />)
+    await waitFor(() => {
+      expect(embeddedSpecs().some((s) => s.width === 'container')).toBe(true)
+    })
+    const fitted = embeddedSpecs().filter((s) => s.width === 'container')
+    expect(fitted.length).toBeGreaterThanOrEqual(2)
+    for (const spec of fitted) {
+      expect(spec.autosize).toMatchObject({ type: 'fit', contains: 'padding' })
+      expect(spec).not.toHaveProperty('title')
+    }
+    const heights = new Set(fitted.map((s) => s.height))
+    expect(heights.size).toBe(1)
+    // The published proportions, scaled: (280 + 70) * 336 / (480 + 100), rounded.
+    expect([...heights][0]).toBe(Math.round(((280 + 70) * 336) / 580))
+    expect(screen.getByTestId('comparison-frame').parentElement).toHaveClass('w-full')
+  })
+
+  it('keeps the published size when the chart fits', async () => {
+    reportWidth(900)
+    render(<ChartComparison original={published} corrected={fixed} />)
+    await waitFor(() => {
+      expect(embed).toHaveBeenCalled()
+    })
+    expect(embeddedSpecs().every((s) => s.width === 480)).toBe(true)
   })
 })

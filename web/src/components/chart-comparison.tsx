@@ -1,4 +1,4 @@
-import { type PointerEvent, useCallback, useRef, useState } from 'react'
+import { type PointerEvent, useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { type ChartMarker, VegaChart } from '@/components/vega-chart'
 import type { Region } from '@/lib/regions'
@@ -9,6 +9,41 @@ export type ComparisonMode = 'slider' | 'side-by-side'
 const MODE_KEY = 'chartlint-comparison'
 /** A divider label hides when its side is narrower than this share of the chart. */
 const LABEL_ROOM = 22
+
+/** Room around the plot for axes, labels and padding, beyond the spec's plot size. */
+const AXES_X = 100
+const AXES_Y = 70
+
+/**
+ * The available width, so a chart wider than the screen can be re-rendered to fit.
+ * Rounded to 8px so small layout jitter doesn't redraw the charts.
+ */
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.floor(entry.contentRect.width / 8) * 8)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+  return [ref, width]
+}
+
+/** Container-width sizing for both charts when the published size won't fit. */
+function fitFor(spec: Record<string, unknown>, available: number): { height: number } | undefined {
+  const width = typeof spec.width === 'number' ? spec.width : 0
+  const height = typeof spec.height === 'number' ? spec.height : 0
+  const natural = width + AXES_X
+  if (!available || !width || !height || available >= natural) return undefined
+  // Keep the published proportions: scale the whole chart, axes included.
+  return { height: Math.max(180, Math.round(((height + AXES_Y) * available) / natural)) }
+}
 
 function readMode(): ComparisonMode {
   try {
@@ -34,6 +69,9 @@ interface ChartComparisonProps {
  */
 export function ChartComparison({ original, corrected, highlight, markers }: ChartComparisonProps) {
   const [mode, setModeState] = useState<ComparisonMode>(readMode)
+  const [measure, available] = useWidth()
+  // Both charts share one size, taken from the original, so they stay aligned.
+  const fit = fitFor(original, available)
   const setMode = useCallback((next: ComparisonMode) => {
     try {
       localStorage.setItem(MODE_KEY, next)
@@ -45,7 +83,7 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
 
   if (!corrected) {
     return (
-      <div className="space-y-3">
+      <div ref={measure} className="space-y-3">
         <PaneLabel>As published</PaneLabel>
         <VegaChart
           spec={original}
@@ -53,6 +91,7 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
           highlight={highlight}
           markers={markers}
           hideTitle
+          fit={fit}
         />
         <p className="text-sm text-ink-2">Nothing to correct: no issue has an automatic fix.</p>
       </div>
@@ -60,7 +99,7 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={measure} className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
         <p className="text-sm text-ink-2">
           {mode === 'slider'
@@ -99,11 +138,12 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
           corrected={corrected}
           highlight={highlight}
           markers={markers}
+          fit={fit}
         />
       ) : (
         // Panes sit side by side when both charts fit, and stack when they don't.
         <div className="flex flex-wrap justify-center gap-8">
-          <div className="max-w-full space-y-2">
+          <div className={cn('max-w-full space-y-2', fit && 'w-full')}>
             <PaneLabel>As published</PaneLabel>
             <VegaChart
               spec={original}
@@ -111,11 +151,18 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
               highlight={highlight}
               markers={markers}
               hideTitle
+              fit={fit}
             />
           </div>
-          <div className="max-w-full space-y-2">
+          <div className={cn('max-w-full space-y-2', fit && 'w-full')}>
             <PaneLabel>Corrected</PaneLabel>
-            <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} hideTitle />
+            <VegaChart
+              spec={corrected}
+              label="Corrected chart"
+              highlight={highlight}
+              hideTitle
+              fit={fit}
+            />
           </div>
         </div>
       )}
@@ -132,11 +179,13 @@ function SliderView({
   corrected,
   highlight,
   markers,
+  fit,
 }: {
   original: Record<string, unknown>
   corrected: Record<string, unknown>
   highlight?: readonly Region[]
   markers?: readonly ChartMarker[]
+  fit?: { height: number }
 }) {
   const [position, setPosition] = useState(50)
   const [dragging, setDragging] = useState(false)
@@ -168,9 +217,10 @@ function SliderView({
 
   return (
     // The frame shrinks to the charts' width, so the divider's percentage is a share of
-    // the chart rather than of the column. On narrow screens it scrolls sideways.
-    <div className="-mx-1 overflow-x-auto px-1 pb-1">
-      <div className="mx-auto w-fit">
+    // the chart rather than of the column. When the charts are re-rendered to fit a narrow
+    // screen, the frame is the full width and nothing scrolls.
+    <div className={cn('-mx-1 px-1 pb-1', !fit && 'overflow-x-auto')}>
+      <div className={fit ? 'w-full' : 'mx-auto w-fit'}>
         <div
           ref={frame}
           data-testid="comparison-frame"
@@ -180,7 +230,7 @@ function SliderView({
           onPointerUp={stopDragging}
           onPointerCancel={stopDragging}
         >
-          <div className="grid *:col-start-1 *:row-start-1">
+          <div className="grid grid-cols-[minmax(0,1fr)] *:col-start-1 *:row-start-1 *:min-w-0">
             <div>
               <VegaChart
                 spec={original}
@@ -188,6 +238,7 @@ function SliderView({
                 highlight={highlight}
                 markers={markers}
                 hideTitle
+                fit={fit}
               />
             </div>
             <div
@@ -195,7 +246,13 @@ function SliderView({
               data-testid="corrected-pane"
               style={{ clipPath: `inset(0 0 0 ${String(position)}%)` }}
             >
-              <VegaChart spec={corrected} label="Corrected chart" highlight={highlight} hideTitle />
+              <VegaChart
+                spec={corrected}
+                label="Corrected chart"
+                highlight={highlight}
+                hideTitle
+                fit={fit}
+              />
             </div>
           </div>
           {/* The labels ride on the divider, so both stay in view on a narrow screen. */}
