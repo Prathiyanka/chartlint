@@ -318,8 +318,7 @@ export default function App() {
           >
             <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
               <figure className="min-w-0 space-y-5">
-                <div className="space-y-2">
-                  <p className="kicker text-ink-2">The chart</p>
+                <div>
                   <h2 className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
                     {chartTitle ?? 'Untitled chart'}
                   </h2>
@@ -347,14 +346,12 @@ export default function App() {
                   baseline={active && base ? base.report.score.score : undefined}
                 />
                 <div className="space-y-3">
-                  <h2 className="kicker text-ink-2">
-                    Editor's notes
+                  <div>
+                    <h2 className="font-serif text-xl font-semibold">Editor's notes</h2>
                     {report.issues.length > 0 && (
-                      <span className="ml-2 font-normal tracking-normal normal-case">
-                        Select a note to mark it on the chart.
-                      </span>
+                      <p className="text-sm text-ink-2">Select a note to mark it on the chart.</p>
                     )}
-                  </h2>
+                  </div>
                   <IssueList
                     issues={report.issues}
                     fixes={report.fixes}
@@ -479,21 +476,21 @@ export default function App() {
       <footer id="how" className="border-t-2 border-ink">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-ink-2 sm:grid-cols-3 sm:px-6">
           <div className="space-y-1">
-            <h2 className="kicker text-ink">How it works</h2>
+            <h2 className="font-semibold text-ink">How it works</h2>
             <p>
               Each chart is read into one typed description. Rules check it for distortions, each
               fix is re-checked, and the corrected chart is drawn from the fixed description.
             </p>
           </div>
           <div className="space-y-1">
-            <h2 className="kicker text-ink">What it doesn't do</h2>
+            <h2 className="font-semibold text-ink">What it doesn't do</h2>
             <p>
               ChartLint checks how data is drawn. It can't tell whether the data itself is right, so
               "no issues found" never means "true".
             </p>
           </div>
           <div className="space-y-1">
-            <h2 className="kicker text-ink">Colophon</h2>
+            <h2 className="font-semibold text-ink">Colophon</h2>
             <p>
               Nothing you paste is stored. Built with FastAPI, Pydantic, React and Vega-Lite. Set in
               Newsreader and Source Sans 3. MIT licensed.

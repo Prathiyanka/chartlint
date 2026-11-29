@@ -122,7 +122,7 @@ export function ChartComparison({ original, corrected, highlight, markers }: Cha
 }
 
 function PaneLabel({ children }: { children: string }) {
-  return <span className="kicker text-ink-2">{children}</span>
+  return <span className="text-sm font-semibold text-ink-2">{children}</span>
 }
 
 function SliderView({

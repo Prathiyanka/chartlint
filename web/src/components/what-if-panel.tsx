@@ -82,7 +82,7 @@ export function WhatIfPanel({
       )}
 
       <section className="space-y-4" aria-labelledby="what-if-chart">
-        <h3 id="what-if-chart" className="kicker text-ink-2">
+        <h3 id="what-if-chart" className="text-sm font-semibold text-ink">
           Chart
         </h3>
         {facts.y ? (
@@ -106,7 +106,7 @@ export function WhatIfPanel({
       </section>
 
       <section className="space-y-2" aria-labelledby="what-if-rules">
-        <h3 id="what-if-rules" className="kicker text-ink-2">
+        <h3 id="what-if-rules" className="text-sm font-semibold text-ink">
           Rule thresholds
         </h3>
         {rulesError && <p className="text-sm text-ink-2">{rulesError}</p>}

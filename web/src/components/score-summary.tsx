@@ -24,7 +24,6 @@ export function ScoreSummary({ score, issues, baseline }: ScoreSummaryProps) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <p className="kicker text-ink-2">Verdict</p>
         <p
           className={cn(
             'font-serif text-[1.75rem] leading-tight font-semibold tracking-tight',

@@ -95,7 +95,12 @@ export function ExampleGallery({
       </ul>
       {matplotlibExamples.length > 0 && onLoadMatplotlib && (
         <div className="space-y-3 pt-2">
-          <h3 className="kicker text-ink-2">From matplotlib code, read without running it</h3>
+          <h3 className="font-serif text-xl font-semibold">
+            From matplotlib code{' '}
+            <span className="font-sans text-base font-normal text-ink-2">
+              (read without running it)
+            </span>
+          </h3>
           <ul aria-label="matplotlib examples" className={grid}>
             {matplotlibExamples.map((example) => (
               <Entry
