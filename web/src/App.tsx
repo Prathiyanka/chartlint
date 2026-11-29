@@ -363,6 +363,28 @@ export default function App() {
                     onSelect={setSelectedIssue}
                   />
                 </div>
+                <section className="space-y-3 border-t border-rule pt-6" aria-labelledby="adjust">
+                  <h2 id="adjust" className="font-serif text-xl font-semibold">
+                    Adjust the chart
+                  </h2>
+                  {facts && (
+                    <WhatIfPanel
+                      facts={facts}
+                      edits={edits}
+                      onEditsChange={setEdits}
+                      rules={rules}
+                      rulesError={rulesError}
+                      settings={settings}
+                      onSettingsChange={setSettings}
+                      updating={updating}
+                      error={active ? (live?.error ?? null) : null}
+                      onReset={() => {
+                        setEdits(NO_EDITS)
+                        setSettings({})
+                      }}
+                    />
+                  )}
+                </section>
               </aside>
             </div>
           </article>
@@ -373,10 +395,10 @@ export default function App() {
             Check your own chart
           </h2>
           <p className="mt-1 text-ink-2">
-            Paste a Vega-Lite spec or matplotlib code, then adjust the chart and watch the verdict
-            respond.
+            Paste a Vega-Lite spec or matplotlib code. The verdict, notes and chart controls appear
+            above, next to the chart.
           </p>
-          <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+          <div className="mt-8 max-w-3xl">
             <div className="min-w-0 space-y-4">
               <div
                 role="group"
@@ -449,31 +471,6 @@ export default function App() {
                 {status.kind === 'loading' && <LoaderCircle aria-hidden className="animate-spin" />}
                 Analyze
               </Button>
-            </div>
-
-            <div className="min-w-0 space-y-3">
-              <h3 className="font-serif text-xl font-semibold">Adjust the chart</h3>
-              {base && facts ? (
-                <WhatIfPanel
-                  facts={facts}
-                  edits={edits}
-                  onEditsChange={setEdits}
-                  rules={rules}
-                  rulesError={rulesError}
-                  settings={settings}
-                  onSettingsChange={setSettings}
-                  updating={updating}
-                  error={active ? (live?.error ?? null) : null}
-                  onReset={() => {
-                    setEdits(NO_EDITS)
-                    setSettings({})
-                  }}
-                />
-              ) : (
-                <p className="text-ink-2">
-                  Check a chart first, then change it here and watch the verdict respond.
-                </p>
-              )}
             </div>
           </div>
         </section>

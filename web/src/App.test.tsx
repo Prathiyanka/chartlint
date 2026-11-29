@@ -403,6 +403,8 @@ describe('Notes', () => {
     expect(within(issues).getByRole('heading', { level: 3 })).toHaveTextContent(
       "Note 1: Bar chart y-axis doesn't start at zero",
     )
-    expect(screen.getByRole('complementary', { name: "Editor's notes" })).toBeInTheDocument()
+    const notes = screen.getByRole('complementary', { name: "Editor's notes" })
+    // The what-if controls sit beside the chart, where their effect is visible.
+    expect(within(notes).getByRole('heading', { name: 'Adjust the chart' })).toBeInTheDocument()
   })
 })
