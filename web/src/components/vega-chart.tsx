@@ -102,7 +102,16 @@ export function VegaChart({
     const outer = wrapper.current
     if (!view || !root || !outer) return
     const measure = (): void => {
-      setBoxes(highlight.length > 0 ? highlightBoxes(view, root, outer, highlight) : [])
+      // Clamp to the chart: an axis box can start a pixel left of it, where it's clipped.
+      const bounds = outer.getBoundingClientRect()
+      const clamp = (box: HighlightBox): HighlightBox => {
+        const left = Math.max(0, box.left)
+        const top = Math.max(0, box.top)
+        const right = Math.min(bounds.width || Infinity, box.left + box.width)
+        const bottom = Math.min(bounds.height || Infinity, box.top + box.height)
+        return { ...box, left, top, width: right - left, height: bottom - top }
+      }
+      setBoxes(highlight.length > 0 ? highlightBoxes(view, root, outer, highlight).map(clamp) : [])
       const pins: PlacedMarker[] = []
       for (const marker of markers) {
         const [first] = highlightBoxes(view, root, outer, marker.regions)
@@ -142,7 +151,7 @@ export function VegaChart({
             className={cn(
               'pointer-events-none absolute animate-draw-in',
               box.kind === 'outline'
-                ? 'rounded-sm ring-2 ring-issue'
+                ? 'rounded-sm ring-2 ring-issue ring-inset'
                 : 'border-y-2 border-dashed border-issue bg-issue/8',
             )}
             style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
