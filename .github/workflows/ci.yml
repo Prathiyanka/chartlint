@@ -20,6 +20,10 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - name: The GitHub Action's pinned requirements match uv.lock
+        run: |
+          uv export --package chartlint --no-dev --no-emit-project --no-emit-workspace \
+            --no-header --format requirements.txt --frozen | diff - action/requirements.txt
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

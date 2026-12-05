@@ -1,0 +1,142 @@
+name: ChartLint
+description: Find misleading charts in pull requests, explain why they mislead, and say how to fix them.
+author: Prathiyanka
+branding:
+  icon: bar-chart-2
+  color: red
+
+# Security model (see docs/github-action.md):
+# - Charts are read, never run: .py files go through the static parser, so no code from
+#   the pull request executes.
+# - Anything the pull request controls (file names, titles, the inputs below) reaches the
+#   shell only through environment variables, never as ${{ }} text inside a run script.
+#   core/tests/test_github_action.py enforces that.
+# - Use it with `on: pull_request`, never `pull_request_target`.
+
+inputs:
+  paths:
+    description: Glob patterns for chart files, one per line, relative to the repository root.
+    default: |
+      **/*.vl.json
+      **/*.py
+  fail-on:
+    description: Fail the check on issues at least this severe: high, medium, low, or never.
+    default: high
+  changed-only:
+    description: On pull requests, check only the files the pull request changes.
+    default: "true"
+  comment:
+    description: Post the report as a pull request comment, updated on every push.
+    default: "true"
+  max-files:
+    description: Check at most this many files per run; the rest are listed as not checked.
+    default: "50"
+  max-file-size:
+    description: Skip chart files larger than this many bytes.
+    default: "1000000"
+  github-token:
+    description: Token for listing the pull request's files and commenting.
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path to the Markdown report (absent when no chart files matched).
+    value: ${{ steps.check.outputs.report }}
+  status:
+    description: 0 when nothing reached fail-on, 1 when an issue did, 2 on an error.
+    value: ${{ steps.check.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Warn about pull_request_target
+      if: github.event_name == 'pull_request_target'
+      shell: bash
+      run: |
+        echo "::warning title=ChartLint::This workflow runs on pull_request_target, which gives fork pull requests a write token. Use on: pull_request instead."
+
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+        update-environment: false
+
+    - name: Install ChartLint
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        # `python -m` puts the working folder (the pull request's checkout) first on
+        # sys.path, so a PR adding pip.py or venv/ could run code. Safe-path mode stops that.
+        PYTHONSAFEPATH: "1"
+      working-directory: ${{ runner.temp }}
+      run: |
+        venv="$RUNNER_TEMP/chartlint-venv"
+        "$PYTHON" -m venv "$venv"
+        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check \
+          --require-hashes --only-binary :all: -r "$GITHUB_ACTION_PATH/action/requirements.txt"
+
+    - name: List the pull request's files
+      if: inputs.changed-only == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        # One JSON string per line, so any file name survives; removed files are left out.
+        gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
+          --jq '.[] | select(.status != "removed") | .filename | @json' \
+          > "$RUNNER_TEMP/chartlint-changed.txt"
+
+    - name: Check charts
+      id: check
+      shell: bash
+      env:
+        PATTERNS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MAX_FILES: ${{ inputs.max-files }}
+        MAX_BYTES: ${{ inputs.max-file-size }}
+      run: |
+        report="$RUNNER_TEMP/chartlint-report.md"
+        args=(check --static --format github --markdown "$report"
+              --fail-on "$FAIL_ON" --max-files "$MAX_FILES" --max-bytes "$MAX_BYTES")
+        while IFS= read -r pattern; do
+          [ -n "${pattern//[[:space:]]/}" ] && args+=(--include "$pattern")
+        done <<< "$PATTERNS"
+        if [ -f "$RUNNER_TEMP/chartlint-changed.txt" ]; then
+          args+=(--paths-from "$RUNNER_TEMP/chartlint-changed.txt")
+        fi
+        set +e
+        # Safe-path mode: the checkout is the working folder, but never on sys.path.
+        PYTHONPATH="$GITHUB_ACTION_PATH/core/src" PYTHONSAFEPATH=1 \
+          "$RUNNER_TEMP/chartlint-venv/bin/python" -P -m chartlint.cli "${args[@]}"
+        status=$?
+        set -e
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        if [ -s "$report" ]; then
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: bash "$GITHUB_ACTION_PATH/action/comment.sh"
+
+    - name: Result
+      shell: bash
+      env:
+        STATUS: ${{ steps.check.outputs.status }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$STATUS" in
+          0) ;;
+          1) echo "::error title=ChartLint::Found an issue at or above fail-on ($FAIL_ON). See the report."; exit 1 ;;
+          *) echo "::error title=ChartLint::ChartLint couldn't run (exit status $STATUS)."; exit 2 ;;
+        esac
