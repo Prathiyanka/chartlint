@@ -83,3 +83,11 @@ def test_requirements_are_pinned_with_hashes() -> None:
     for i, line in enumerate(lines):
         if "==" in line:
             assert "--hash=sha256:" in lines[i + 1], line
+
+
+@pytest.mark.parametrize(
+    "path", [ACTION, *sorted((REPO / ".github/workflows").glob("*.yml"))], ids=lambda p: p.name
+)
+def test_yaml_parses(path: Path) -> None:
+    yaml = pytest.importorskip("yaml")  # installed with uvicorn[standard]; not a direct dependency
+    assert isinstance(yaml.safe_load(path.read_text(encoding="utf-8")), dict)

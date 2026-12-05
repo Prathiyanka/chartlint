@@ -20,7 +20,7 @@ inputs:
       **/*.vl.json
       **/*.py
   fail-on:
-    description: Fail the check on issues at least this severe: high, medium, low, or never.
+    description: "Fail the check on issues at least this severe: high, medium, low, or never."
     default: high
   changed-only:
     description: On pull requests, check only the files the pull request changes.
