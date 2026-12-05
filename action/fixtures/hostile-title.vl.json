@@ -1,0 +1,47 @@
+{
+  "title": "@octocat see #1 https://evil.example www.evil.example <img src=x onerror=alert(1)> [click](https://evil.example) **bold** `code`\n::warning::injected \u202edesrever",
+  "width": 480,
+  "height": 280,
+  "data": {
+    "values": [
+      {
+        "quarter": "Q1",
+        "revenue": 102
+      },
+      {
+        "quarter": "Q2",
+        "revenue": 104
+      },
+      {
+        "quarter": "Q3",
+        "revenue": 107
+      },
+      {
+        "quarter": "Q4",
+        "revenue": 109
+      }
+    ]
+  },
+  "mark": {
+    "type": "bar",
+    "clip": true
+  },
+  "encoding": {
+    "x": {
+      "field": "quarter",
+      "type": "ordinal",
+      "title": "Quarter"
+    },
+    "y": {
+      "field": "revenue",
+      "type": "quantitative",
+      "title": "Revenue ($M)",
+      "scale": {
+        "domain": [
+          100,
+          110
+        ]
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ chartlint-api = { workspace = true }
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["web"]
+extend-exclude = ["web", "action/fixtures"]
 
 [tool.ruff.lint]
 select = [

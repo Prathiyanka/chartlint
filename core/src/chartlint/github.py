@@ -212,7 +212,11 @@ def render_markdown(run: CheckRun, *, fail_on: str) -> str:
             "</details>",
             "",
         ]
-    rule = f"This check fails on {FAILS_ON[fail_on]}." if fail_on in FAILS_ON else ""
+    rule = (
+        f"This check fails on {FAILS_ON[fail_on]}."
+        if fail_on in FAILS_ON
+        else "This check reports issues but never fails."
+    )
     footer.append(
         f"<sub>ChartLint reads charts without running any code from this pull request. {rule}</sub>"
     )

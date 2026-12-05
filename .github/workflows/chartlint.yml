@@ -1,0 +1,25 @@
+name: ChartLint
+
+# ChartLint checking this repository's own pull requests, as a user would set it up.
+# Never use pull_request_target here: it would give fork pull requests a write token.
+# With pull_request, forks get a read-only token, so the action falls back to annotations
+# and the job summary instead of a comment.
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  chartlint:
+    name: Check charts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./ # other repositories use: Prathiyanka/chartlint@v1
+        with:
+          paths: |
+            examples/**/*.vl.json
+            examples/**/*.py

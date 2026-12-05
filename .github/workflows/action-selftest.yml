@@ -1,0 +1,76 @@
+name: Action self-test
+
+# Runs this repository's copy of the action against fixtures, including chart files whose
+# names would run commands if the action ever let one reach a shell unquoted.
+# Never use pull_request_target with ChartLint: it hands fork pull requests a write token.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    name: Action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Add charts with hostile names, a huge file, and absurd nesting
+        run: |
+          mkdir selftest
+          names=(
+            '$(touch pwned).vl.json'
+            '`touch pwned`.vl.json'
+            '"; touch pwned; ".vl.json'
+            "it's & | ; <x>.vl.json"
+            $'new\nline.vl.json'
+            '@octocat #1 https:evil.vl.json'
+            '--include=x.vl.json'
+            'spaces   .vl.json'
+          )
+          for name in "${names[@]}"; do
+            cp action/fixtures/truncated.vl.json "selftest/$name"
+          done
+          head -c 2000000 /dev/zero | tr '\0' ' ' > selftest/huge.vl.json
+          python3 -c "print('import matplotlib.pyplot as plt\nx = ' + '(' * 3000 + '1' + ')' * 3000)" > selftest/nested.py
+
+      - name: Run the action (fail-on never, no comment)
+        id: lint
+        uses: ./
+        with:
+          paths: |
+            action/fixtures/**
+            selftest/**
+          changed-only: "false"
+          comment: "false"
+          fail-on: never
+
+      - name: Check the report
+        env:
+          REPORT: ${{ steps.lint.outputs.report }}
+          STATUS: ${{ steps.lint.outputs.status }}
+        run: python3 action/selftest.py "$REPORT" "$STATUS"
+
+      - name: Run the action with fail-on high (must fail)
+        id: strict
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: action/fixtures/truncated.vl.json
+          changed-only: "false"
+          comment: "false"
+
+      - name: Check that the strict run failed
+        env:
+          OUTCOME: ${{ steps.strict.outcome }}
+          STATUS: ${{ steps.strict.outputs.status }}
+        run: test "$OUTCOME" = failure && test "$STATUS" = 1

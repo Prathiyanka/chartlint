@@ -204,7 +204,11 @@ def test_no_matching_files_means_no_comment(
 
 def test_source_has_no_invisible_characters() -> None:
     """Code that strips bidi overrides and word joiners must spell them as escapes."""
-    for path in [*(REPO / "core").rglob("*.py"), *(REPO / "api").rglob("*.py")]:
+    for path in [
+        *(REPO / "core").rglob("*.py"),
+        *(REPO / "api").rglob("*.py"),
+        *(REPO / "action").rglob("*.py"),
+    ]:
         text = path.read_text(encoding="utf-8")
         hidden = {f"U+{ord(c):04X}" for c in text if unicodedata.category(c) in {"Cf", "Zl", "Zp"}}
         assert not hidden, f"{path.relative_to(REPO)} contains {sorted(hidden)}"
