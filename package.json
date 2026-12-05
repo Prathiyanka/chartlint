@@ -15,5 +15,8 @@
     "check:web": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
     "check:py": "uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest",
     "check": "npm run check:py && npm run check:web"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }

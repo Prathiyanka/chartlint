@@ -89,6 +89,18 @@ npm test                       # vitest
 npm run build                  # production build
 npm run dev                    # dev server
 
+# Landing-page hero: regenerate after changing the first gallery example or anything that
+# changes its analysis output (api/tests/test_hero.py fails when hero.json has drifted)
+uv run python -m chartlint_api.hero web/src/examples/hero.json
+npx -w @chartlint/web prettier --write src/examples/hero.json   # the committed copy is prettier-formatted
+
+# README screenshots: start the API and the web dev server first (tracked background tasks,
+# non-default ports), then write docs/images/{gallery,slider-highlight,what-if-dark,phone}.jpg
+# at fixed viewports (1440x900 light and dark, 390x844 phone). The demo GIF is recorded by hand.
+uv run uvicorn chartlint_api.main:app --port 8123
+$env:CHARTLINT_API_URL = 'http://127.0.0.1:8123'; npm run dev -w @chartlint/web -- --port 5199 --strictPort
+node scripts/screenshots.mjs --url http://127.0.0.1:5199
+
 # API image (build context is the repo root); deploy steps are in docs/DEPLOY.md
 docker build -f api/Dockerfile -t chartlint-api .
 
