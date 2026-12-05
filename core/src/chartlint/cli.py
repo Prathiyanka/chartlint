@@ -109,6 +109,22 @@ def _run_script(path: Path, max_rows: int) -> list[tuple[str, AdapterResult]]:
         return out
 
 
+#: Vega-Lite specs are a few levels deep; this leaves plenty of room for real ones.
+MAX_JSON_DEPTH = 64
+
+
+def _depth(value: object) -> int:
+    """Nesting depth of parsed JSON, computed without recursion."""
+    deepest, stack = 0, [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, dict | list):
+            deepest = max(deepest, depth)
+            children = item.values() if isinstance(item, dict) else item
+            stack.extend((child, depth + 1) for child in children)
+    return deepest
+
+
 def _text(path: Path, max_bytes: int) -> str:
     """The file's text, refusing files over ``max_bytes`` before reading them."""
     if path.stat().st_size > max_bytes:
@@ -131,6 +147,10 @@ def _read(
             raise CliError(f"{path.name} isn't valid JSON: {exc}", line=exc.lineno) from exc
         except RecursionError as exc:
             raise CliError(f"{path.name} is nested too deeply to read") from exc
+        # Whether json.loads gives up on deep nesting depends on the platform's stack, so
+        # check depth explicitly: later steps recurse too, and must never crash the run.
+        if _depth(vl) > MAX_JSON_DEPTH:
+            raise CliError(f"{path.name} is nested too deeply to read")
         try:
             return [("chart", parse_vega_lite(vl, max_rows=max_rows))]
         except AdapterError as exc:
@@ -187,14 +207,18 @@ def _check_file(path: str, args: argparse.Namespace, *, explicit: bool) -> FileR
                     return None
     try:
         inputs = _read(file, static=args.static, max_rows=args.max_rows, max_bytes=args.max_bytes)
+        charts = tuple(
+            Checked(label, result, run_pipeline(result.spec, notices=result.notices))
+            for label, result in inputs
+        )
     except SkippedFileError as exc:
         return FileResult(path, skipped=str(exc), explicit=explicit)
     except CliError as exc:
         return FileResult(path, problem=str(exc), line=exc.line, explicit=explicit)
-    charts = tuple(
-        Checked(label, result, run_pipeline(result.spec, notices=result.notices))
-        for label, result in inputs
-    )
+    except (RecursionError, MemoryError) as exc:
+        # One pathological file must not take down a run over many.
+        problem = f"{file.name} is too large or deeply nested to check ({type(exc).__name__})"
+        return FileResult(path, problem=problem, explicit=explicit)
     return FileResult(path, charts=charts, explicit=explicit)
 
 

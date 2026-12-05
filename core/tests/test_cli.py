@@ -175,7 +175,18 @@ def test_one_unreadable_file_still_reports_the_others(
     assert "doesn't start at zero" in captured.out
 
 
-def test_deeply_nested_json_is_an_error_not_a_crash(run: Run) -> None:
-    code, _, err = run("deep.json", "[" * 100_000 + "]" * 100_000)
+@pytest.mark.parametrize("depth", [65, 5_000, 100_000])
+def test_deeply_nested_json_is_an_error_not_a_crash(run: Run, depth: int) -> None:
+    # Whether json.loads itself gives up depends on the platform; the answer mustn't.
+    deep = '{"a": ' * depth + "1" + "}" * depth
+    spec = '{"mark": "bar", "data": {"values": [' + deep + "]}}"
+    code, _, err = run("deep.json", spec)
     assert code == 2
     assert "nested too deeply" in err
+
+
+def test_ordinary_nesting_is_fine(run: Run) -> None:
+    deep = '{"a": ' * 20 + "1" + "}" * 20
+    spec = '{"mark": "bar", "data": {"values": [{"x": "a", "y": 1, "n": ' + deep + "}]}}"
+    _, _, err = run("ok.json", spec)  # other complaints are fine; depth is not one
+    assert "nested too deeply" not in err
