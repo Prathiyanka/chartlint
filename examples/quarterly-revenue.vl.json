@@ -1,0 +1,46 @@
+{
+  "title": "Uptime by region",
+  "width": 480,
+  "height": 280,
+  "data": {
+    "values": [
+      {
+        "region": "EU",
+        "uptime": 99.2
+      },
+      {
+        "region": "US",
+        "uptime": 97.8
+      },
+      {
+        "region": "APAC",
+        "uptime": 96.1
+      }
+    ]
+  },
+  "mark": {
+    "type": "bar",
+    "clip": true
+  },
+  "encoding": {
+    "x": {
+      "field": "region",
+      "type": "nominal",
+      "title": "Region"
+    },
+    "y": {
+      "field": "uptime",
+      "type": "quantitative",
+      "title": "Uptime (%)",
+      "scale": {
+        "domain": [
+          95,
+          100
+        ]
+      },
+      "axis": {
+        "labels": false
+      }
+    }
+  }
+}

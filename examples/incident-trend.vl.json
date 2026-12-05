@@ -1,0 +1,49 @@
+{
+  "title": "Emissions per capita",
+  "width": 800,
+  "height": 100,
+  "data": {
+    "values": [
+      {
+        "year": 1990,
+        "tons": 19.2
+      },
+      {
+        "year": 2000,
+        "tons": 20.1
+      },
+      {
+        "year": 2010,
+        "tons": 17.3
+      },
+      {
+        "year": 2020,
+        "tons": 14.2
+      },
+      {
+        "year": 2021,
+        "tons": 14.9
+      },
+      {
+        "year": 2022,
+        "tons": 14.6
+      }
+    ]
+  },
+  "mark": "line",
+  "encoding": {
+    "x": {
+      "field": "year",
+      "type": "ordinal",
+      "title": "Year"
+    },
+    "y": {
+      "field": "tons",
+      "type": "quantitative",
+      "title": "Tons of CO\u2082",
+      "scale": {
+        "reverse": true
+      }
+    }
+  }
+}
