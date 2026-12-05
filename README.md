@@ -15,7 +15,7 @@
 
 **1. Pick a misleading chart from the index.** One click loads and checks it.
 
-![The example index: twelve misleading charts, each labeled with the distortions it shows](docs/images/gallery.jpg)
+![The example index: twelve misleading charts, plus four written as matplotlib code, each labeled with the distortions it shows](docs/images/gallery.jpg)
 
 **2. Read the verdict and the editor's notes.** Drag the divider between the chart as published and corrected, and select a note to mark it on the chart. Here, note 1 outlines the truncated axis on the original (left), and the band it hid (0 to 100) is marked on the corrected chart (right).
 
@@ -24,6 +24,10 @@
 **3. Ask "what if?"** Moving the y-axis start from 100 to 60 drops the score from 92 to 55 and the note from serious to moderate, and every rule's thresholds can be tuned the same way (dark mode shown).
 
 ![The same view in dark mode after a what-if change: Score 55 (was 92)](docs/images/what-if-dark.jpg)
+
+**4. On a phone,** the chart comes first and the verdict and notes follow it.
+
+<img src="docs/images/phone.jpg" width="320" alt="The same fact check on a 390px-wide phone: the chart with note 1 outlined on the axis, then the Likely misleading verdict and the first note">
 
 ## What it catches
 | Rule id | Catches | Why it misleads | Automatic fix |
@@ -95,6 +99,12 @@ Check everything, which is what CI runs:
 
 ```bash
 npm run check    # ruff, mypy, pytest, eslint, prettier, tsc, vitest, build
+```
+
+Retake the README screenshots (with both servers running):
+
+```bash
+node scripts/screenshots.mjs --url http://localhost:5173
 ```
 
 ## Checking matplotlib
@@ -188,7 +198,7 @@ The response, trimmed:
 
 ## Tech used and what I learned
 - **Python:** Pydantic v2 (schema as a typed contract), FastAPI, pytest, ruff, and strict mypy, all in a **uv workspace** monorepo.
-- **Web:** React 19, TypeScript (strict), Vite, Tailwind CSS v4, Vega-Lite / vega-embed, Vitest and Testing Library. Set in Newsreader and Source Sans 3 (self-hosted).
+- **Web:** React 19, TypeScript (strict), Vite, Tailwind CSS v4, Vega-Lite / vega-embed, Vitest and Testing Library. Playwright retakes the README screenshots at fixed viewports. Set in Newsreader and Source Sans 3 (self-hosted).
 - **Design:** a fact-check page rather than a dashboard: ink, paper and one red pencil for issues, a graded verdict ("Likely misleading", "Some concerns", "No issues found", never "true"), and numbered editor's notes pinned on the chart. A test checks every text color pair for WCAG AA in both themes.
 - **Design ideas:**
   - A **single intermediate representation** lets N input formats share one analysis pipeline, the same way compilers share an IR.
