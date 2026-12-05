@@ -19,6 +19,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 
 from chartlint.results import Checked, CheckRun, FileResult
 from chartlint.spec import SEVERITY_THRESHOLDS, Severity
@@ -147,14 +148,13 @@ def _chart_section(chart: Checked, *, several: bool) -> list[str]:
     heading = f"**{verdict(report.score.score, len(report.issues))}**, misleadingness {points}/100"
     lines.append(label + heading + (f". {escape_text(title)}" if title else ""))
     lines.append("")
-    shares = {c.issue_id: round(c.share * 100) for c in report.score.contributions}
     fixes = {fix.issue_id: fix for fix in report.fixes}
     unfixed = {entry.issue_id: entry for entry in report.unfixed}
+    # Severity only, not each note's share of the score: when one note is certain on its
+    # own, it takes all 100 points, and "serious, 0 points" would read as a contradiction.
     for number, issue in enumerate(report.issues, start=1):
-        weight = SEVERITY_WORD[issue.severity]
-        if issue.id in shares:
-            weight += f", {shares[issue.id]} points"
-        lines.append(f"{number}. **{escape_text(issue.title)}** ({weight})  ")
+        severity = SEVERITY_WORD[issue.severity]
+        lines.append(f"{number}. **{escape_text(issue.title)}** ({severity})  ")
         lines.append(f"   {escape_text(issue.explanation, 1200)}  ")
         if issue.id in fixes:
             lines.append(f"   *Fix: {escape_text(fixes[issue.id].description)}*")
@@ -171,6 +171,14 @@ def _file_section(file: FileResult) -> str:
     for chart in file.charts:
         lines += _chart_section(chart, several=several)
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _why_unread(file: FileResult) -> str:
+    """The reason, without the "name.py: " prefix the CLI's own messages carry."""
+    reason = file.problem or file.skipped or ""
+    name = PurePosixPath(file.path.replace("\\", "/")).name
+    reason = reason.removeprefix(f"{name}: ")
+    return reason[:1].upper() + reason[1:]
 
 
 def _summary(run: CheckRun) -> str:
@@ -203,10 +211,7 @@ def render_markdown(run: CheckRun, *, fail_on: str) -> str:
         footer += [
             "<details><summary>Not checked</summary>",
             "",
-            *[
-                f"- {code_span(f.path)}: {escape_text(f.problem or f.skipped or '')}"
-                for f in unread
-            ],
+            *[f"- {code_span(f.path)}: {escape_text(_why_unread(f))}" for f in unread],
             *[f"- {escape_text(note)}" for note in run.notes],
             "",
             "</details>",

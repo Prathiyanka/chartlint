@@ -36,8 +36,9 @@ def main(report_path: str, status: str) -> None:
         expect(fragment in report, f"the file name with {fragment!r} is shown")
 
     # Not checked: reported, not failed. helpers.py isn't a chart, so it isn't mentioned.
-    expect("larger than the 1,000,000\\-byte limit" in report, "the huge file was skipped")
-    expect("needs_running.py`: needs\\_running\\.py: Line 4" in report, "unsupported code noted")
+    expect("Larger than the 1,000,000\\-byte limit" in report, "the huge file was skipped")
+    expect("needs_running.py`: Line 4: the comprehension" in report, "unsupported code noted")
+    expect("chartlint check needs\\_running\\.py" in report, "the note names the CLI command")
     expect("`selftest/nested.py`" in report, "the deeply nested file was noted")
     expect("helpers.py" not in report, "non-chart .py files are skipped quietly")
 

@@ -161,8 +161,20 @@ def _read(
         try:
             return [("chart", parse_matplotlib(_text(path, max_bytes), max_rows=max_rows))]
         except AdapterError as exc:
-            raise CliError(f"{path.name}: {exc.message}", line=_line_of(exc)) from exc
+            message = _static_message(exc, path.name)
+            raise CliError(f"{path.name}: {message}", line=_line_of(exc)) from exc
     return _run_script(path, max_rows)
+
+
+def _static_message(exc: AdapterError, name: str) -> str:
+    """The parser words "unsupported" for the web app; say it the CLI's way here."""
+    match = re.match(r"(.*?) isn't supported in the web version\b", exc.message, re.DOTALL)
+    if exc.code != "unsupported" or not match:
+        return exc.message
+    return (
+        f"{match.group(1)} can't be read without running the script. "
+        f"To check it, run `chartlint check {name}` on your machine."
+    )
 
 
 def _line_of(exc: AdapterError) -> int | None:

@@ -68,7 +68,9 @@ def test_runtime_values_need_the_script_to_run(run: Run, tmp_path: Path) -> None
     assert "doesn't start at zero" in out
     code, _, err = run("computed.py", COMPUTED, "--static")
     assert code == 2
-    assert "isn't supported in the web version" in err
+    assert "can't be read without running the script" in err
+    assert "run `chartlint check computed.py` on your machine" in err
+    assert "web version" not in err
 
 
 def test_static_mode_never_runs_the_script(run: Run, tmp_path: Path) -> None:
