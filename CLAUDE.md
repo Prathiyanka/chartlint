@@ -41,7 +41,8 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 - `core/`: Python package `chartlint`. It holds the schema, analyzers, rules, fixer and adapters, and it is pure library code with **no web or framework dependencies**.
 - `api/`: Python package `chartlint_api`. It is a thin FastAPI layer over `core`, and business logic never lives here.
 - `web/`: React, TypeScript, Vite, Tailwind v4, shadcn/ui and vega-embed.
-- `docs/`: `architecture.md` and `proposals/`, which hold design docs that must be reviewed before being built on.
+- `docs/`: `architecture.md` and `proposals/`, which hold design docs that must be reviewed before being built on. `github-action.md` documents the action.
+- `action.yml` (repo root, so users write `uses: Prathiyanka/chartlint@v1`) and `action/`: the composite GitHub Action, its comment script, pinned requirements, fixtures and self-test. The logic lives in core: `chartlint.discover` (file selection and limits) and `chartlint.github` (comment Markdown and annotations).
 
 ## Conventions
 - **Python:** 3.12+, strict mypy, ruff for lint and format, and pytest. Each package uses the `src/` layout.
@@ -61,6 +62,7 @@ Provenance records per-field confidence, so the image adapter's uncertainty fits
 - **TypeScript:** strict mode, eslint (strict type-checked) and prettier. API types are **generated** into `web/src/generated/` from `schemas/*.json` with json-schema-to-typescript. Never hand-write or edit them, and CI fails if they're stale.
 - **Background servers:** never kill processes by name pattern, because another session may be running its own dev servers. Start servers as tracked background tasks on non-default ports and stop them by task id.
 - **Git:** small commits with imperative messages ("Add truncated-axis rule"). Run lint and tests before every commit, and push to `main` after each batch. Never commit secrets, `.env` files or large data.
+- **GitHub Action security:** treat everything from a pull request (file names, titles, field names, code quoted in errors) as hostile. Never put `${{ }}` in a `run:` script; pass values through `env:` (`core/tests/test_github_action.py` enforces it). Run Python with `-P`/`PYTHONSAFEPATH=1`. Pin third-party actions to commit SHAs. Text going into the comment goes through `escape_text` or `code_span`, and annotation text through `annotation()`. Keep invisible Unicode out of source: spell it as escapes (a test checks). The action only ever uses `--static`. Regenerate `action/requirements.txt` with the `uv export` command in `docs/github-action.md` after changing core's dependencies; CI checks it.
 - **Deployment:** web on Vercel (`web/vercel.json`, `VITE_API_URL` baked in at build time), API on Render (`render.yaml`, `api/Dockerfile`). API settings come from `CHARTLINT_CORS_ORIGINS`, `CHARTLINT_MAX_BODY_BYTES` and `CHARTLINT_DOCS` (`chartlint_api/config.py`). Never create hosting accounts or deploy: the user does that.
 - **Asking first:** schema design, library choices and scope cuts all need the user's approval. Ask instead of guessing.
 
@@ -119,4 +121,9 @@ npm run check
 7. ✅ Web UI: an example gallery (`web/src/examples/gallery.json`, which `api/tests/test_gallery.py` checks), a comparison slider (a range input, so it's keyboard accessible), issue highlighting (`web/src/lib/regions.ts`, placed with the Vega view's scales), live what-if controls (`web/src/lib/what-if.ts` edits the API's normalized `original_vega_lite`, and rule controls are generated from `GET /rules`, debounced at 350 ms), dark mode, and phone layout.
 8. Fixtures and tests, written alongside steps 3 to 5.
 
-**Stage 2+** (do NOT build yet, only keep the interfaces ready): a synthetic misleading-chart dataset with a classifier, the image adapter, the recommender, a GitHub Action, and an npm component library.
+**Stage 2** (order approved by the user on 2026-12-05):
+1. ✅ GitHub Action (`action.yml`, plan approved 2026-12-05): static-only, comments on PRs, `fail-on` defaults to `high`. Release: tag `v1.0.0` plus a moving `v1` tag, only after the user approves the demo PR comment.
+2. Next: the ML classifier: a synthetic misleading-chart generator with known labels, a dataset, and a classifier for cases the rules miss, evaluated against the rules on held-out charts. **Plan it with the user first** (libraries and dataset design are their call).
+3. Then the image adapter.
+
+Not scheduled: the recommender and an npm component library.

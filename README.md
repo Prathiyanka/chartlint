@@ -5,7 +5,7 @@
 
 **A linter for charts.** ChartLint detects misleading charts, explains *why* they mislead, and generates a corrected version you can compare side by side.
 
-> **Status: Stage 1 complete.** Pick one of 12 gallery charts, or paste your own Vega-Lite or matplotlib code. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. On your own machine, `chartlint check script.py` runs a matplotlib script and checks every figure it draws. See the [roadmap](#roadmap).
+> **Status: Stage 1 complete.** Pick one of 12 gallery charts, or paste your own Vega-Lite or matplotlib code. You get verdicts from 9 rules, a misleadingness score with a per-issue breakdown, and automatic fixes. A draggable slider compares the original and corrected charts, and clicking an issue highlights it on both. What-if controls change the chart, or any rule's thresholds, and re-score live. On your own machine, `chartlint check script.py` runs a matplotlib script and checks every figure it draws. **New in Stage 2:** a [GitHub Action](#github-action) that comments on pull requests that add misleading charts. See the [roadmap](#roadmap).
 
 ## Live demo
 
@@ -123,9 +123,37 @@ pip install "chartlint[matplotlib] @ git+https://github.com/Prathiyanka/chartlin
 chartlint check my_chart.py              # run it locally, check every figure
 chartlint check my_chart.py --static     # read it without running it, like the web app
 chartlint check chart.vl.json --json     # a Vega-Lite spec; JSON output
+chartlint check --static --include 'charts/**/*.vl.json' --include '**/*.py'   # find files by pattern
 ```
 
 It exits with 1 when an issue reaches `--fail-on` (default `medium`), so it can gate CI. From Python, `chartlint.adapters.matplotlib_figure.inspect_figure(fig)` returns a ChartSpec for each chart on a Figure.
+
+## GitHub Action
+
+ChartLint can check the charts a pull request changes and comment with what's misleading and how to fix it. It never runs the pull request's code.
+
+```yaml
+# .github/workflows/chartlint.yml
+name: ChartLint
+on: pull_request          # never pull_request_target: it gives fork PRs a write token
+permissions:
+  contents: read
+  pull-requests: write    # for the comment
+jobs:
+  chartlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Prathiyanka/chartlint@v1
+        with:
+          paths: |
+            charts/**/*.vl.json
+          fail-on: high   # the default; medium is stricter
+```
+
+It comments once per pull request and updates that comment on each push. It also adds annotations on the changed files and writes the report to the job summary. On fork pull requests, where the token is read-only, it uses the annotations and the summary instead of a comment. Inputs, outputs and the security model are in [docs/github-action.md](docs/github-action.md).
 
 ## Example
 
@@ -193,7 +221,7 @@ The response, trimmed:
 - Synthetic misleading-chart dataset and an ML classifier
 - Chart-image adapter (vision model)
 - Chart recommender (CSV + goal)
-- GitHub Action
+- GitHub Action ✅: comments on pull requests with each chart's verdict, notes and fixes ([docs](docs/github-action.md))
 - npm component library for the comparison/annotation UI
 
 ## Tech used and what I learned
@@ -216,6 +244,7 @@ The response, trimmed:
   - **Highlights are placed with the chart's own scales.** An issue says *what* is wrong in data terms ("the 0–95 band on y"). The UI asks the rendered Vega view where that band is in pixels, so it can't drift from the drawing. A region a chart doesn't draw, like the band hidden by a truncated axis, is simply skipped. So one selection outlines the axis on the original and shades the recovered band on the corrected chart.
   - **Dual axes are fixed by indexing, not by zooming out.** Each series is divided by its first value and drawn on one shared axis, so a 1% change looks the same in both. When indexing would mislead (a first value of zero, or a series that crosses zero), the fixer falls back to starting both axes at zero and says why.
   - **The gallery is tested by the backend.** The examples live in a JSON file that the UI imports and an API test reads. Each one must trigger exactly the rules it claims, and its correction must come back clean.
+  - **The GitHub Action treats every pull request as hostile.** File names and titles reach its shell scripts only through environment variables (a test fails on any `${{ }}` in a run script), Python runs in safe-path mode so the checkout can't shadow its imports, and the comment escapes everything so a chart title can't `@mention` people or inject links. A self-test workflow runs it on files named `$(touch pwned).vl.json` and the like.
   - **Types are generated from the backend, not written by hand.** Pydantic exports JSON Schemas, json-schema-to-typescript turns them into the frontend's types, and CI fails on drift.
   - **Provenance can't dangle.** Every spec edit goes through one function, which re-validates the spec and rewrites provenance for the changed path. A validator rejects provenance that points at nothing.
 - *(More to come as the project grows.)*
