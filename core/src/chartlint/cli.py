@@ -4,6 +4,8 @@
     chartlint check my_script.py --static  # read it without running it (like the web app)
     chartlint check chart.vl.json          # a Vega-Lite spec
     chartlint check a.py b.vl.json         # several files at once
+    chartlint check --static --include '**/*.vl.json' --include 'charts/**/*.py'
+    chartlint check --static --paths-from changed.txt   # e.g. a pull request's files
 
 Running a script executes it, on your machine, exactly like ``python my_script.py`` would,
 but with matplotlib's non-interactive "Agg" backend and ``plt.show()`` turned into a no-op,
@@ -29,6 +31,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from chartlint.adapters import AdapterError, AdapterResult, parse_matplotlib, parse_vega_lite
 from chartlint.analysis import run_pipeline
+from chartlint.discover import DEFAULT_INCLUDE, imports_matplotlib, read_path_list, select
 from chartlint.results import FAIL_ON, Checked, CheckRun, FileResult
 
 if TYPE_CHECKING:
@@ -41,6 +44,14 @@ class CliError(Exception):
     def __init__(self, message: str, *, line: int | None = None) -> None:
         super().__init__(message)
         self.line = line
+
+
+class SkippedFileError(Exception):
+    """A file deliberately left unread, e.g. over the size limit. The message says why."""
+
+
+#: How much of a found .py file is read to decide whether it's a chart script.
+SNIFF_BYTES = 64 * 1024
 
 
 @contextmanager
@@ -97,12 +108,24 @@ def _run_script(path: Path, max_rows: int) -> list[tuple[str, AdapterResult]]:
         return out
 
 
-def _read(path: Path, *, static: bool, max_rows: int) -> list[tuple[str, AdapterResult]]:
+def _text(path: Path, max_bytes: int) -> str:
+    """The file's text, refusing files over ``max_bytes`` before reading them."""
+    if path.stat().st_size > max_bytes:
+        raise SkippedFileError(f"larger than the {max_bytes:,}-byte limit")
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CliError(f"{path.name} isn't UTF-8 text") from exc
+
+
+def _read(
+    path: Path, *, static: bool, max_rows: int, max_bytes: int
+) -> list[tuple[str, AdapterResult]]:
     if not path.is_file():
         raise CliError(f"No such file: {path}")
     if path.suffix.lower() == ".json":
         try:
-            vl = json.loads(path.read_text(encoding="utf-8"))
+            vl = json.loads(_text(path, max_bytes))
         except json.JSONDecodeError as exc:
             raise CliError(f"{path.name} isn't valid JSON: {exc}", line=exc.lineno) from exc
         except RecursionError as exc:
@@ -115,9 +138,7 @@ def _read(path: Path, *, static: bool, max_rows: int) -> list[tuple[str, Adapter
         raise CliError(f"Expected a .py script or a Vega-Lite .json file, not {path.name}")
     if static:
         try:
-            return [
-                ("chart", parse_matplotlib(path.read_text(encoding="utf-8"), max_rows=max_rows))
-            ]
+            return [("chart", parse_matplotlib(_text(path, max_bytes), max_rows=max_rows))]
         except AdapterError as exc:
             raise CliError(f"{path.name}: {exc.message}", line=_line_of(exc)) from exc
     return _run_script(path, max_rows)
@@ -152,23 +173,68 @@ def _print_text(file: FileResult, out: TextIO) -> None:
             out.write(f"  note: {notice.message}\n")
 
 
-def _check_file(path: str, args: argparse.Namespace) -> FileResult:
+def _check_file(path: str, args: argparse.Namespace, *, explicit: bool) -> FileResult | None:
+    """Check one file. Returns None for a found .py file that isn't a chart script."""
+    file = Path(path)
+    if not explicit:
+        # Found files come from a pull request's author: a symlink could point anywhere.
+        if file.is_symlink():
+            return FileResult(path, skipped="it's a symbolic link", explicit=False)
+        if file.suffix.lower() == ".py" and file.is_file():
+            with file.open("rb") as handle:
+                if not imports_matplotlib(handle.read(SNIFF_BYTES)):
+                    return None
     try:
-        inputs = _read(Path(path), static=args.static, max_rows=args.max_rows)
+        inputs = _read(file, static=args.static, max_rows=args.max_rows, max_bytes=args.max_bytes)
+    except SkippedFileError as exc:
+        return FileResult(path, skipped=str(exc), explicit=explicit)
     except CliError as exc:
-        return FileResult(path, problem=str(exc), line=exc.line)
+        return FileResult(path, problem=str(exc), line=exc.line, explicit=explicit)
     charts = tuple(
         Checked(label, result, run_pipeline(result.spec, notices=result.notices))
         for label, result in inputs
     )
-    return FileResult(path, charts=charts)
+    return FileResult(path, charts=charts, explicit=explicit)
+
+
+def _gather(args: argparse.Namespace) -> CheckRun:
+    targets = [(path, True) for path in args.paths]
+    notes: list[str] = []
+    if args.include or args.paths_from:
+        listed = None
+        if args.paths_from:
+            try:
+                listed = read_path_list(Path(args.paths_from).read_text(encoding="utf-8"))
+            except OSError as exc:
+                raise CliError(f"Can't read the path list {args.paths_from}: {exc}") from exc
+        found = select(
+            Path.cwd(), args.include or DEFAULT_INCLUDE, listed, max_files=args.max_files
+        )
+        targets += [(path, False) for path in found.paths]
+        if found.over_limit:
+            notes.append(
+                f"{found.over_limit} more matching "
+                + ("file wasn't" if found.over_limit == 1 else "files weren't")
+                + f" checked (the limit is {args.max_files} files per run)."
+            )
+    files = (_check_file(path, args, explicit=explicit) for path, explicit in targets)
+    return CheckRun(tuple(f for f in files if f is not None), tuple(notes))
 
 
 def check(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
-    run = CheckRun(tuple(_check_file(path, args) for path in args.paths))
+    if not args.paths and not (args.include or args.paths_from):
+        err.write("chartlint: name a file to check, or pick files with --include\n")
+        return 2
+    try:
+        run = _gather(args)
+    except CliError as exc:
+        err.write(f"chartlint: {exc}\n")
+        return 2
     for file in run.files:
-        if file.problem is not None:
+        if file.problem is not None and file.explicit:
             err.write(f"chartlint: {file.problem}\n")
+        elif file.skipped is not None and file.explicit:
+            err.write(f"chartlint: {file.path}: skipped, {file.skipped}\n")
     if args.json:
         payload = [
             {"file": file.path, "chart": c.label, "report": c.report.model_dump(mode="json")}
@@ -179,7 +245,11 @@ def check(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     else:
         for file in run.files:
             _print_text(file, out)
-    if any(file.problem is not None for file in run.files):
+            if not file.explicit and not file.checked:
+                out.write(f"\n{file.path}: not checked, {file.problem or file.skipped}\n")
+        for note in run.notes:
+            out.write(f"\nnote: {note}\n")
+    if any(file.explicit and not file.checked for file in run.files):
         return 2
     return 1 if run.worst() >= FAIL_ON[args.fail_on] else 0
 
@@ -198,7 +268,39 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     check_cmd.add_argument(
-        "paths", nargs="+", metavar="PATH", help="a .py script or a Vega-Lite .json file"
+        "paths", nargs="*", metavar="PATH", help="a .py script or a Vega-Lite .json file"
+    )
+    found = check_cmd.add_argument_group(
+        "finding files",
+        "Pick files by pattern instead of (or as well as) naming them. A found file that "
+        "can't be read is reported but doesn't change the exit status, and a found .py "
+        "file that doesn't import matplotlib is skipped.",
+    )
+    found.add_argument(
+        "--include",
+        action="append",
+        metavar="GLOB",
+        help="check files matching this pattern, like '**/*.vl.json' (repeatable; "
+        f"default with --paths-from: {', '.join(DEFAULT_INCLUDE)})",
+    )
+    found.add_argument(
+        "--paths-from",
+        metavar="FILE",
+        help="match the patterns against the paths listed in FILE (one per line, or a JSON "
+        "string per line) instead of the files under the current folder",
+    )
+    found.add_argument(
+        "--max-files",
+        type=int,
+        default=100,
+        help="check at most this many found files (default: 100)",
+    )
+    check_cmd.add_argument(
+        "--max-bytes",
+        type=int,
+        default=1_000_000,
+        help="skip .json files, and .py files read with --static, over this size "
+        "(default: 1,000,000)",
     )
     check_cmd.add_argument(
         "--static",
