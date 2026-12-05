@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 from chartlint.adapters import AdapterError, AdapterResult, parse_matplotlib, parse_vega_lite
 from chartlint.analysis import run_pipeline
 from chartlint.discover import DEFAULT_INCLUDE, imports_matplotlib, read_path_list, select
+from chartlint.github import render_markdown, workflow_commands
 from chartlint.results import FAIL_ON, Checked, CheckRun, FileResult
 
 if TYPE_CHECKING:
@@ -230,19 +231,33 @@ def check(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     except CliError as exc:
         err.write(f"chartlint: {exc}\n")
         return 2
-    for file in run.files:
-        if file.problem is not None and file.explicit:
-            err.write(f"chartlint: {file.problem}\n")
-        elif file.skipped is not None and file.explicit:
-            err.write(f"chartlint: {file.path}: skipped, {file.skipped}\n")
-    if args.json:
+    if args.markdown:
+        if run.files or run.notes:
+            Path(args.markdown).write_text(
+                render_markdown(run, fail_on=args.fail_on), encoding="utf-8", newline="\n"
+            )
+        else:
+            Path(args.markdown).unlink(missing_ok=True)  # nothing matched: no comment
+    fmt = "json" if args.json else args.format
+    if fmt == "github":
+        # Only escaped workflow commands reach the log: the runner reads commands from any
+        # output line, and names and messages here can come from a pull request.
+        for line in workflow_commands(run):
+            out.write(line + "\n")
+    else:
+        for file in run.files:
+            if file.problem is not None and file.explicit:
+                err.write(f"chartlint: {file.problem}\n")
+            elif file.skipped is not None and file.explicit:
+                err.write(f"chartlint: {file.path}: skipped, {file.skipped}\n")
+    if fmt == "json":
         payload = [
             {"file": file.path, "chart": c.label, "report": c.report.model_dump(mode="json")}
             for file in run.files
             for c in file.charts
         ]
         out.write(json.dumps(payload, indent=2) + "\n")
-    else:
+    elif fmt == "text":
         for file in run.files:
             _print_text(file, out)
             if not file.explicit and not file.checked:
@@ -307,7 +322,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="read a .py file without running it (only the documented subset of matplotlib)",
     )
-    check_cmd.add_argument("--json", action="store_true", help="print the full reports as JSON")
+    check_cmd.add_argument(
+        "--format",
+        choices=["text", "json", "github"],
+        default="text",
+        help="text (default), json (the full reports), or github (workflow annotations)",
+    )
+    check_cmd.add_argument("--json", action="store_true", help="same as --format json")
+    check_cmd.add_argument(
+        "--markdown",
+        metavar="FILE",
+        help="also write a Markdown report (the GitHub Action's pull request comment) to FILE",
+    )
     check_cmd.add_argument(
         "--fail-on",
         choices=list(FAIL_ON),
