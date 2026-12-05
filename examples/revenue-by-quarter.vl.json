@@ -1,0 +1,41 @@
+{
+  "title": "Revenue by quarter",
+  "width": 480,
+  "height": 280,
+  "data": {
+    "values": [
+      {
+        "quarter": "Q1",
+        "revenue": 102
+      },
+      {
+        "quarter": "Q2",
+        "revenue": 104
+      },
+      {
+        "quarter": "Q3",
+        "revenue": 107
+      },
+      {
+        "quarter": "Q4",
+        "revenue": 109
+      }
+    ]
+  },
+  "mark": {
+    "type": "bar",
+    "clip": true
+  },
+  "encoding": {
+    "x": {
+      "field": "quarter",
+      "type": "ordinal",
+      "title": "Quarter"
+    },
+    "y": {
+      "field": "revenue",
+      "type": "quantitative",
+      "title": "Revenue ($M)"
+    }
+  }
+}
