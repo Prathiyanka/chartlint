@@ -140,10 +140,11 @@ def test_comment_layout() -> None:
     assert "Checked 2 charts in 2 files: 1 likely misleading." in md
     assert "#### `charts/bad.vl.json`" in md
     assert "**Likely misleading**, misleadingness" in md
-    assert "1. **Bar chart y\\-axis doesn't start at zero** (serious, " in md
+    assert "1. **Bar chart y\\-axis doesn't start at zero** (serious)  \n" in md
+    assert "points" not in md
     assert "*Fix: Start the y\\-axis at 0*" in md
     assert "**No issues found**, misleadingness 0/100. Fine" in md
-    assert "- `big.vl.json`: larger than the limit" in md
+    assert "- `big.vl.json`: Larger than the limit" in md
     assert "2 more matching files weren't checked\\." in md
     assert "This check fails on serious issues." in md
 
