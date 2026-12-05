@@ -3,6 +3,7 @@
     chartlint check my_script.py           # run the script locally, inspect its figures
     chartlint check my_script.py --static  # read it without running it (like the web app)
     chartlint check chart.vl.json          # a Vega-Lite spec
+    chartlint check a.py b.vl.json         # several files at once
 
 Running a script executes it, on your machine, exactly like ``python my_script.py`` would,
 but with matplotlib's non-interactive "Agg" backend and ``plt.show()`` turned into a no-op,
@@ -10,42 +11,36 @@ so no windows open. Every figure the script leaves open is inspected. The public
 never does this; it only parses code (see :mod:`chartlint.adapters.matplotlib_static`).
 
 Exit status: 0 when no issue reaches ``--fail-on`` (default: medium), 1 when one does, and
-2 when the input can't be read (missing file, unsupported chart, or the script raised).
+2 when an input can't be read (missing file, unsupported chart, or the script raised).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import runpy
 import sys
 import textwrap
 from collections.abc import Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
 from chartlint.adapters import AdapterError, AdapterResult, parse_matplotlib, parse_vega_lite
 from chartlint.analysis import run_pipeline
-from chartlint.spec import AnalysisReport, Severity
+from chartlint.results import FAIL_ON, Checked, CheckRun, FileResult
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-SEVERITY_RANK = {Severity.INFO: 0, Severity.LOW: 1, Severity.MEDIUM: 2, Severity.HIGH: 3}
-FAIL_ON = {"high": 3, "medium": 2, "low": 1, "never": 99}
 
 
 class CliError(Exception):
     """A problem reading the input; printed without a traceback, exit status 2."""
 
-
-@dataclass
-class Checked:
-    label: str  # e.g. "figure 1" or "figure 2, chart 2"
-    result: AdapterResult
-    report: AnalysisReport
+    def __init__(self, message: str, *, line: int | None = None) -> None:
+        super().__init__(message)
+        self.line = line
 
 
 @contextmanager
@@ -109,7 +104,9 @@ def _read(path: Path, *, static: bool, max_rows: int) -> list[tuple[str, Adapter
         try:
             vl = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
-            raise CliError(f"{path.name} isn't valid JSON: {exc}") from exc
+            raise CliError(f"{path.name} isn't valid JSON: {exc}", line=exc.lineno) from exc
+        except RecursionError as exc:
+            raise CliError(f"{path.name} is nested too deeply to read") from exc
         try:
             return [("chart", parse_vega_lite(vl, max_rows=max_rows))]
         except AdapterError as exc:
@@ -122,17 +119,23 @@ def _read(path: Path, *, static: bool, max_rows: int) -> list[tuple[str, Adapter
                 ("chart", parse_matplotlib(path.read_text(encoding="utf-8"), max_rows=max_rows))
             ]
         except AdapterError as exc:
-            raise CliError(f"{path.name}: {exc.message}") from exc
+            raise CliError(f"{path.name}: {exc.message}", line=_line_of(exc)) from exc
     return _run_script(path, max_rows)
 
 
-def _print_text(path: Path, checked: Sequence[Checked], out: TextIO) -> None:
+def _line_of(exc: AdapterError) -> int | None:
+    """The static parser locates errors as ``path="line 12"``."""
+    match = re.fullmatch(r"line (\d+)", exc.path)
+    return int(match.group(1)) if match else None
+
+
+def _print_text(file: FileResult, out: TextIO) -> None:
     wrap = textwrap.TextWrapper(width=88, initial_indent="    ", subsequent_indent="    ")
-    for item in checked:
+    for item in file.charts:
         report = item.report
         points = round(report.score.score * 100)
         title = item.result.spec.title
-        heading = f"{path.name}, {item.label}" + (f": {title}" if title else "")
+        heading = f"{file.path}, {item.label}" + (f": {title}" if title else "")
         out.write(f"\n{heading}\n  Misleadingness {points}/100\n")
         if not report.issues:
             out.write("  No issues found.\n")
@@ -149,28 +152,36 @@ def _print_text(path: Path, checked: Sequence[Checked], out: TextIO) -> None:
             out.write(f"  note: {notice.message}\n")
 
 
-def _worst(checked: Sequence[Checked]) -> int:
-    ranks = [SEVERITY_RANK[i.severity] for c in checked for i in c.report.issues]
-    return max(ranks, default=-1)
+def _check_file(path: str, args: argparse.Namespace) -> FileResult:
+    try:
+        inputs = _read(Path(path), static=args.static, max_rows=args.max_rows)
+    except CliError as exc:
+        return FileResult(path, problem=str(exc), line=exc.line)
+    charts = tuple(
+        Checked(label, result, run_pipeline(result.spec, notices=result.notices))
+        for label, result in inputs
+    )
+    return FileResult(path, charts=charts)
 
 
 def check(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
-    path = Path(args.path)
-    try:
-        inputs = _read(path, static=args.static, max_rows=args.max_rows)
-    except CliError as exc:
-        err.write(f"chartlint: {exc}\n")
-        return 2
-    checked = [
-        Checked(label, result, run_pipeline(result.spec, notices=result.notices))
-        for label, result in inputs
-    ]
+    run = CheckRun(tuple(_check_file(path, args) for path in args.paths))
+    for file in run.files:
+        if file.problem is not None:
+            err.write(f"chartlint: {file.problem}\n")
     if args.json:
-        payload = [{"chart": c.label, "report": c.report.model_dump(mode="json")} for c in checked]
+        payload = [
+            {"file": file.path, "chart": c.label, "report": c.report.model_dump(mode="json")}
+            for file in run.files
+            for c in file.charts
+        ]
         out.write(json.dumps(payload, indent=2) + "\n")
     else:
-        _print_text(path, checked, out)
-    return 1 if _worst(checked) >= FAIL_ON[args.fail_on] else 0
+        for file in run.files:
+            _print_text(file, out)
+    if any(file.problem is not None for file in run.files):
+        return 2
+    return 1 if run.worst() >= FAIL_ON[args.fail_on] else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -186,7 +197,9 @@ def build_parser() -> argparse.ArgumentParser:
             "backend), or a Vega-Lite .json spec."
         ),
     )
-    check_cmd.add_argument("path", help="a .py script or a Vega-Lite .json file")
+    check_cmd.add_argument(
+        "paths", nargs="+", metavar="PATH", help="a .py script or a Vega-Lite .json file"
+    )
     check_cmd.add_argument(
         "--static",
         action="store_true",

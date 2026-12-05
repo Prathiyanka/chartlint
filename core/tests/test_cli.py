@@ -149,3 +149,33 @@ def test_unreadable_input_exits_two(run: Run, name: str, content: str, message: 
 def test_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["check", str(tmp_path / "nope.py")]) == 2
     assert "No such file" in capsys.readouterr().err
+
+
+def test_several_files_in_one_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "bad.py").write_text(TRUNCATED, encoding="utf-8")
+    (tmp_path / "good.py").write_text(HONEST, encoding="utf-8")
+    paths = [str(tmp_path / "bad.py"), str(tmp_path / "good.py")]
+    assert main(["check", *paths, "--static"]) == 1
+    out = capsys.readouterr().out
+    assert "bad.py, chart: Quarterly sales" in out
+    assert "good.py, chart" in out
+    assert main(["check", *paths, "--static", "--json"]) == 1
+    entries = json.loads(capsys.readouterr().out)
+    assert [Path(e["file"]).name for e in entries] == ["bad.py", "good.py"]
+
+
+def test_one_unreadable_file_still_reports_the_others(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "bad.py").write_text(TRUNCATED, encoding="utf-8")
+    code = main(["check", str(tmp_path / "missing.py"), str(tmp_path / "bad.py"), "--static"])
+    captured = capsys.readouterr()
+    assert code == 2  # a file named on the command line couldn't be read
+    assert "No such file" in captured.err
+    assert "doesn't start at zero" in captured.out
+
+
+def test_deeply_nested_json_is_an_error_not_a_crash(run: Run) -> None:
+    code, _, err = run("deep.json", "[" * 100_000 + "]" * 100_000)
+    assert code == 2
+    assert "nested too deeply" in err
